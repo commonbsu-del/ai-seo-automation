@@ -2,18 +2,76 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Check, ChevronDown, Building2, Search, Plus, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { MOCK_CLIENT_WORKSPACES, type ClientWorkspace } from "@/data/mock-clients";
+import { MOCK_CLIENT_WORKSPACES } from "@/data/mock-clients";
 import { Badge } from "@/components/ui/badge";
 
+interface SelectorClientItem {
+  id: string;
+  name: string;
+  slug?: string;
+  domain?: string | null;
+  status?: string;
+}
+
 export const ClientSelector: React.FC<{ className?: string }> = ({ className }) => {
-  const [selectedClient, setSelectedClient] = React.useState<ClientWorkspace>(
+  const router = useRouter();
+  const [clients, setClients] = React.useState<SelectorClientItem[]>(MOCK_CLIENT_WORKSPACES);
+  const [selectedClient, setSelectedClient] = React.useState<SelectorClientItem>(
     MOCK_CLIENT_WORKSPACES[0]
   );
   const [isOpen, setIsOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const containerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    async function loadAccessibleClients() {
+      try {
+        const res = await fetch("/api/clients");
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.data?.clients && Array.isArray(json.data.clients) && json.data.clients.length > 0 && isMounted) {
+            setClients(json.data.clients);
+            const currentId = json.data.currentClientId;
+            const matched = json.data.clients.find(
+              (c: SelectorClientItem) => c.id === currentId || c.slug === currentId
+            );
+            if (matched) {
+              setSelectedClient(matched);
+            } else {
+              setSelectedClient(json.data.clients[0]);
+            }
+          }
+        }
+      } catch {
+        // Fallback to mock data gracefully
+      }
+    }
+    loadAccessibleClients();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handleSelectClient = async (client: SelectorClientItem) => {
+    setSelectedClient(client);
+    setIsOpen(false);
+    setSearch("");
+
+    try {
+      await fetch("/api/client/select", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId: client.id }),
+      });
+      router.refresh();
+    } catch {
+      // ignore
+    }
+  };
 
   React.useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -32,10 +90,10 @@ export const ClientSelector: React.FC<{ className?: string }> = ({ className }) 
     };
   }, []);
 
-  const filteredClients = MOCK_CLIENT_WORKSPACES.filter(
+  const filteredClients = clients.filter(
     (c) =>
       c.name.toLowerCase().includes(search.toLowerCase()) ||
-      c.domain.toLowerCase().includes(search.toLowerCase())
+      (c.domain && c.domain.toLowerCase().includes(search.toLowerCase()))
   );
 
   return (
@@ -93,11 +151,7 @@ export const ClientSelector: React.FC<{ className?: string }> = ({ className }) 
                   type="button"
                   role="option"
                   aria-selected={isSelected}
-                  onClick={() => {
-                    setSelectedClient(client);
-                    setIsOpen(false);
-                    setSearch("");
-                  }}
+                  onClick={() => handleSelectClient(client)}
                   className={cn(
                     "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors group",
                     isSelected

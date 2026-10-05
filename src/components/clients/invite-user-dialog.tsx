@@ -20,6 +20,7 @@ export interface InviteUserDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   clientName: string;
+  clientId?: string;
   onUserInvited?: (user: { email: string; role: ClientRole }) => void;
 }
 
@@ -27,6 +28,7 @@ export const InviteUserDialog: React.FC<InviteUserDialogProps> = ({
   open,
   onOpenChange,
   clientName,
+  clientId = "wexley",
   onUserInvited,
 }) => {
   const { showToast } = useToast();
@@ -38,7 +40,7 @@ export const InviteUserDialog: React.FC<InviteUserDialogProps> = ({
 
   const selectedRoleDef = ROLE_DEFINITIONS[role];
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!email.trim()) {
       setError("Email address is required.");
       return;
@@ -52,7 +54,21 @@ export const InviteUserDialog: React.FC<InviteUserDialogProps> = ({
     setError("");
     setIsSubmitting(true);
 
-    setTimeout(() => {
+    try {
+      const res = await fetch(`/api/clients/${clientId}/invitations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), role }),
+      });
+
+      const json = await res.json();
+
+      if (!res.ok) {
+        setError(json?.error?.message || "Failed to send invitation");
+        setIsSubmitting(false);
+        return;
+      }
+
       setIsSubmitting(false);
       setSuccessEmail(email);
       onUserInvited?.({ email: email.trim(), role });
@@ -68,7 +84,11 @@ export const InviteUserDialog: React.FC<InviteUserDialogProps> = ({
         setEmail("");
         onOpenChange(false);
       }, 1000);
-    }, 600);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to send invitation. Check network connection.";
+      setError(message);
+      setIsSubmitting(false);
+    }
   };
 
   return (

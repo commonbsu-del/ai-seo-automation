@@ -57,3 +57,31 @@ export function isApiSuccess<T>(response: ApiResponse<T>): response is ApiSucces
 export function isApiError<T>(response: ApiResponse<T>): response is ApiError {
   return response.ok === false;
 }
+
+import { NextResponse } from "next/server";
+
+/**
+ * Creates a NextResponse containing a standard ApiSuccess payload
+ */
+export function successResponse<T>(
+  data: T,
+  status = 200,
+  meta?: PaginationMeta,
+  requestId?: string
+) {
+  return NextResponse.json(success(data, meta, requestId), { status });
+}
+
+/**
+ * Creates a NextResponse containing a standard ApiError payload
+ */
+export function errorResponse(
+  code: ApiErrorCode | string,
+  message: string,
+  status = 400,
+  details?: unknown,
+  requestId?: string
+) {
+  return NextResponse.json(failure(code, message, details, requestId), { status });
+}
+

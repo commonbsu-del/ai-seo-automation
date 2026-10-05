@@ -17,7 +17,8 @@ import { Badge } from "@/components/ui/badge";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
-import { MOCK_CLIENT_WORKSPACES, ROLE_DEFINITIONS } from "@/data/mock-clients";
+import { MOCK_CLIENT_WORKSPACES, ROLE_DEFINITIONS, type ClientWorkspace, type ClientRole, type ClientStatus } from "@/data/mock-clients";
+import type { AccessibleClient } from "@/lib/auth/client-access";
 import { TableSkeleton } from "@/components/shared/loading-state";
 
 export default function ClientsPage() {
@@ -25,8 +26,70 @@ export default function ClientsPage() {
   const [viewMode, setViewMode] = React.useState<"table" | "grid">("table");
   const [search, setSearch] = React.useState("");
   const [simulatedState, setSimulatedState] = React.useState<"normal" | "empty" | "error" | "loading">("normal");
+  const [clients, setClients] = React.useState<ClientWorkspace[]>(MOCK_CLIENT_WORKSPACES);
 
-  const filteredClients = MOCK_CLIENT_WORKSPACES.filter(
+  React.useEffect(() => {
+    let isMounted = true;
+    async function loadClients() {
+      try {
+        const res = await fetch("/api/clients");
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.data?.clients && Array.isArray(json.data.clients) && json.data.clients.length > 0 && isMounted) {
+            // Map real accessible clients to workspace UI format
+            const mapped: ClientWorkspace[] = (json.data.clients as AccessibleClient[]).map((c) => {
+              const existingMock = MOCK_CLIENT_WORKSPACES.find(
+                (m) => m.id === c.slug || m.name.toLowerCase() === c.name.toLowerCase()
+              );
+
+              const roleMapping: ClientRole =
+                c.role === "agency_admin"
+                  ? "Agency Admin"
+                  : c.role === "agency_manager"
+                  ? "Agency Manager"
+                  : c.role === "client_admin"
+                  ? "Client Admin"
+                  : c.role === "client_user"
+                  ? "Client User"
+                  : "Viewer";
+
+              return {
+                id: c.slug || c.id,
+                name: c.name,
+                domain: c.domain || (existingMock?.domain ?? `${c.slug || "client"}.com`),
+                websiteUrl: c.websiteUrl || existingMock?.websiteUrl || `https://${c.domain || "example.com"}`,
+                industry: c.industry || existingMock?.industry || "Ecommerce",
+                status: (c.status as ClientStatus) || "Active",
+                currentUserRole: roleMapping,
+                country: "India",
+                timezone: "Asia/Kolkata",
+                primaryMarket: "India",
+                primaryLocation: "Bangalore",
+                language: "English",
+                businessType: "Ecommerce",
+                priorityCategories: existingMock?.priorityCategories || ["General SEO"],
+                rankTrackingFrequency: existingMock?.rankTrackingFrequency || "Daily",
+                reportFrequency: existingMock?.reportFrequency || "Weekly",
+                integrationsCount: existingMock?.integrationsCount || { connected: 2, total: 3 },
+                users: existingMock?.users || [],
+                integrations: existingMock?.integrations || [],
+                createdAt: "2026",
+              };
+            });
+            setClients(mapped);
+          }
+        }
+      } catch {
+        // Fallback to initial mock list
+      }
+    }
+    loadClients();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const filteredClients = clients.filter(
     (c) =>
       c.name.toLowerCase().includes(search.toLowerCase()) ||
       c.domain.toLowerCase().includes(search.toLowerCase()) ||

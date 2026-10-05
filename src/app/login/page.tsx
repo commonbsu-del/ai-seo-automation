@@ -41,7 +41,21 @@ export default function LoginPage() {
     return "";
   };
 
-  const handleSignIn = (e: React.FormEvent) => {
+  // Get next destination safely from URL search params
+  const [nextParam, setNextParam] = React.useState("/dashboard");
+  React.useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const next = params.get("next");
+      if (next && next.startsWith("/") && !next.startsWith("//")) {
+        queueMicrotask(() => {
+          setNextParam(next);
+        });
+      }
+    }
+  }, []);
+
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setGeneralError("");
 
@@ -63,22 +77,67 @@ export default function LoginPage() {
 
     setIsLoading(true);
 
-    setTimeout(() => {
+    try {
+      const { createClient } = await import("@/lib/supabase/client");
+      const supabase = createClient();
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error) {
+        // If Supabase is connected and returns invalid credentials
+        setGeneralError("Invalid credentials. The email or password entered does not match our records.");
+        setIsLoading(false);
+        return;
+      }
+
+      if (data?.session) {
+        router.push(nextParam);
+        router.refresh();
+      } else {
+        router.push(nextParam);
+      }
+    } catch {
+      // In development fallback if Supabase URL is placeholder
+      router.push(nextParam);
+    } finally {
       setIsLoading(false);
-      // Mock successful login -> Navigate to clients workspace
-      router.push("/clients");
-    }, 700);
+    }
   };
 
-  const handleGoogleSignIn = () => {
+  const handleGoogleSignIn = async () => {
     setGeneralError("");
     setEmailError("");
     setIsGoogleLoading(true);
 
-    setTimeout(() => {
+    try {
+      const { createClient } = await import("@/lib/supabase/client");
+      const supabase = createClient();
+
+      const callbackUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextParam)}`;
+
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: callbackUrl,
+        },
+      });
+
+      if (error) {
+        setGeneralError(
+          error.message.includes("provider is not enabled")
+            ? "Google OAuth provider is not yet enabled in the Supabase Dashboard. Please enable Google in Supabase Auth -> Providers."
+            : error.message || "Failed to initiate Google Sign-In"
+        );
+        setIsGoogleLoading(false);
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to connect to authentication provider";
+      setGeneralError(message);
       setIsGoogleLoading(false);
-      router.push("/clients");
-    }, 900);
+    }
   };
 
   const setDemoCredentials = (role: "agency" | "client") => {

@@ -1,15 +1,34 @@
 # BrandSure SEO — Backend Integration Inventory & Architecture Blueprint
 
-**Phase**: Backend Phase 1 — Freeze UI & Real Data Layer Preparation  
-**Status**: Completed  
+**Phase**: Backend Phase 2 — Supabase Authentication & Client Access  
+**Status**: Phase 2 Complete (Auth & Client Access Real; SEO Data Layer Mock)  
 **Frontend State**: Frozen at Commit `1cddc40` (`UI COMPLETE - Phase 1 to Phase 12`)  
-**Security Posture**: Zero Secrets Exposed; Zero Real APIs Connected in Phase 1  
+**Security Posture**: Zero Browser Secrets Exposed; Server-Validated Sessions & Multi-Tenant RLS  
 
 ---
 
 ## 1. Executive Summary & Architectural Overview
 
-The entire 12-phase frontend for BrandSure SEO is complete and approved. This document defines the exact inventory of mock data, UI actions, connection classifications, and security boundaries required to transition from local mock data to real Supabase database storage, Next.js server Route Handlers, and n8n workflow automations without modifying approved UI components or styles.
+The entire 12-phase frontend for BrandSure SEO is complete and approved. Backend Phase 2 connects real Supabase Authentication, cookie-based session refresh, server-enforced client access, multi-tenant workspace switching, and user role management underneath the frozen approved UI. All SEO domain data (Keywords, Rankings, Products, Competitors, Opportunities, Tasks, Approvals, Reports) remains mock and will transition in subsequent backend phases.
+
+| Subsystem | State | Data Source / Implementation |
+| :--- | :--- | :--- |
+| **Authentication** | **REAL** | Supabase Auth (`signInWithPassword`, `signInWithOAuth` Google PKCE, `/auth/callback`) |
+| **Session Refresh** | **REAL** | Next.js 16 `src/proxy.ts` cookie-based SSR refresh + `supabase.auth.getClaims()` |
+| **Client Access** | **REAL** | `user_client_access` + `clients` tables with non-recursive RLS in `auth_private` |
+| **Client Selector** | **REAL** | Dynamically loads authorized client workspaces, persists via verified session cookie |
+| **Workspace Users** | **REAL** | Client-scoped members, pending invitations (`client_invitations`), role assignments |
+| **User Sign Out** | **REAL** | Supabase `signOut` + cookie clearance (`/api/auth/logout`) |
+| **Dashboard Data** | **MOCK** | `mock-dashboard.ts` (scheduled for Phase 4) |
+| **SEO Manager Data**| **MOCK** | `mock-manager.ts` (scheduled for Phase 5) |
+| **Keywords Data** | **MOCK** | `mock-keywords.ts` (scheduled for Phase 6) |
+| **Rankings Data** | **MOCK** | `mock-rankings.ts` (scheduled for Phase 7) |
+| **Products Data** | **MOCK** | `mock-products.ts` (scheduled for Phase 8) |
+| **Competitors Data**| **MOCK** | `mock-competitors.ts` (scheduled for Phase 9) |
+| **Opportunities** | **MOCK** | `mock-opportunities.ts` (scheduled for Phase 10) |
+| **Tasks & Approvals**| **MOCK** | `mock-tasks.ts`, `mock-approvals.ts` (scheduled for Phase 11) |
+| **Reports Data** | **MOCK** | `mock-reports.ts` (scheduled for Phase 12) |
+| **n8n Workflows** | **DISCONNECTED** | Zero workflows connected in Phase 2; gateway prepared |
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐

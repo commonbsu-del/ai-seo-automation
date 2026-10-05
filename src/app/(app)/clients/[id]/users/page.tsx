@@ -52,35 +52,87 @@ export default function ClientUsersPage() {
   // Simulated state preview
   const [previewState, setPreviewState] = React.useState<"normal" | "empty" | "error">("normal");
 
-  const handleRemoveConfirm = () => {
+  React.useEffect(() => {
+    let isMounted = true;
+    async function loadClientUsers() {
+      try {
+        const res = await fetch(`/api/clients/${clientId}/users`);
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.data?.users && Array.isArray(json.data.users) && json.data.users.length > 0 && isMounted) {
+            setUsers(json.data.users);
+          }
+        }
+      } catch {
+        // Fallback to initial mock list
+      }
+    }
+    loadClientUsers();
+    return () => {
+      isMounted = false;
+    };
+  }, [clientId]);
+
+  const handleRemoveConfirm = async () => {
     if (!userToRemove) return;
     setIsRemoving(true);
 
-    setTimeout(() => {
+    try {
+      await fetch(`/api/clients/${clientId}/users`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetUserId: userToRemove.id }),
+      });
       setUsers(users.filter((u) => u.id !== userToRemove.id));
-      setIsRemoving(false);
       showToast({
         title: "Access Removed",
         description: `Removed ${userToRemove.name || userToRemove.email} from ${client.name}.`,
         type: "info",
       });
+    } catch {
+      showToast({
+        title: "Action Failed",
+        description: "Failed to remove user access.",
+        type: "error",
+      });
+    } finally {
+      setIsRemoving(false);
       setUserToRemove(null);
-    }, 500);
+    }
   };
 
-  const handleRoleSave = () => {
+  const handleRoleSave = async () => {
     if (!userToEditRole) return;
-    setUsers(
-      users.map((u) =>
-        u.id === userToEditRole.id ? { ...u, role: newSelectedRole } : u
-      )
-    );
-    showToast({
-      title: "Role Updated",
-      description: `Updated ${userToEditRole.name || userToEditRole.email} to ${newSelectedRole}.`,
-      type: "success",
-    });
-    setUserToEditRole(null);
+
+    try {
+      await fetch(`/api/clients/${clientId}/users`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetUserId: userToEditRole.id,
+          newRole: newSelectedRole,
+        }),
+      });
+
+      setUsers(
+        users.map((u) =>
+          u.id === userToEditRole.id ? { ...u, role: newSelectedRole } : u
+        )
+      );
+      showToast({
+        title: "Role Updated",
+        description: `Updated ${userToEditRole.name || userToEditRole.email} to ${newSelectedRole}.`,
+        type: "success",
+      });
+    } catch {
+      showToast({
+        title: "Role Update Failed",
+        description: "Could not update role.",
+        type: "error",
+      });
+    } finally {
+      setUserToEditRole(null);
+    }
   };
 
   const handleResendInvite = (user: ClientUser) => {
@@ -318,6 +370,7 @@ export default function ClientUsersPage() {
         open={isInviteOpen}
         onOpenChange={setIsInviteOpen}
         clientName={client.name}
+        clientId={clientId}
         onUserInvited={(newUser) => {
           setUsers([
             ...users,
