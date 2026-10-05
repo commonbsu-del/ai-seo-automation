@@ -132,60 +132,7 @@ export default function ClientIntegrationsPage() {
         websiteUrl={client.websiteUrl}
       />
 
-      {/* Scenario Preview Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs bg-slate-100/70 dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-slate-500 text-[11px] uppercase tracking-wider">
-            Preview Scenario:
-          </span>
-          <div className="inline-flex rounded-md shadow-xs bg-white dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
-            <button
-              type="button"
-              onClick={() => setPreviewScenario("normal")}
-              className={`px-2.5 py-1 text-xs rounded transition-colors ${
-                previewScenario === "normal"
-                  ? "bg-blue-600 text-white font-medium"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-              }`}
-            >
-              Normal (Active)
-            </button>
-            <button
-              type="button"
-              onClick={() => setPreviewScenario("issues")}
-              className={`px-2.5 py-1 text-xs rounded transition-colors ${
-                previewScenario === "issues"
-                  ? "bg-blue-600 text-white font-medium"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-              }`}
-            >
-              Simulate Action Required & Error States
-            </button>
-            <button
-              type="button"
-              onClick={() => setPreviewScenario("empty")}
-              className={`px-2.5 py-1 text-xs rounded transition-colors ${
-                previewScenario === "empty"
-                  ? "bg-blue-600 text-white font-medium"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-              }`}
-            >
-              Empty State
-            </button>
-            <button
-              type="button"
-              onClick={() => setPreviewScenario("error")}
-              className={`px-2.5 py-1 text-xs rounded transition-colors ${
-                previewScenario === "error"
-                  ? "bg-blue-600 text-white font-medium"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-              }`}
-            >
-              API Error
-            </button>
-          </div>
-        </div>
-      </div>
+
 
       {/* Simulated Error State */}
       {previewScenario === "error" && (
