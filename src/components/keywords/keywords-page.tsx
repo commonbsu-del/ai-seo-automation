@@ -50,17 +50,17 @@ const INITIAL_COLUMNS: ColumnVisibilityState = {
   actions: true,
 };
 
+import { useActiveClient } from "@/contexts/client-context";
+
 export function KeywordsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
+  const { activeClient } = useActiveClient();
 
-  // Dynamic client detection matching Dashboard convention
-  const clientQuery = searchParams.get("client") || "wexley";
-  const currentWorkspace =
-    MOCK_CLIENT_WORKSPACES.find((c) => c.id === clientQuery.toLowerCase()) ||
-    MOCK_CLIENT_WORKSPACES[0];
-  const clientName = currentWorkspace.name;
+  // Active client context
+  const clientName = activeClient?.name || "Wexley";
+  const clientId = activeClient?.id || "wexley";
 
   // Review simulation states (Normal, Loading, Empty, Error)
   const [simulationState, setSimulationState] = React.useState<

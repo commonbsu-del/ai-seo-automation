@@ -46,17 +46,17 @@ const INITIAL_COLUMNS: CompetitorsColumnVisibilityState = {
   actions: true,
 };
 
+import { useActiveClient } from '@/contexts/client-context';
+
 export function CompetitorsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
+  const { activeClient } = useActiveClient();
 
   // Dynamic client detection
-  const clientQuery = searchParams.get('client') || 'wexley';
-  const currentWorkspace =
-    MOCK_CLIENT_WORKSPACES.find((c) => c.id === clientQuery.toLowerCase()) ||
-    MOCK_CLIENT_WORKSPACES[0];
-  const clientName = currentWorkspace.name;
+  const clientName = activeClient?.name || 'Wexley';
+  const clientId = activeClient?.id || 'wexley';
 
   // Local state for competitors list
   const [competitors, setCompetitors] = React.useState<CompetitorItem[]>(MOCK_COMPETITORS);

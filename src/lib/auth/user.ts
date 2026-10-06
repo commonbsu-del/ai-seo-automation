@@ -49,7 +49,7 @@ export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
     .maybeSingle();
 
   const displayName =
-    profile?.display_name ||
+    profile?.full_name ||
     user.user_metadata?.full_name ||
     user.user_metadata?.display_name ||
     user.email?.split("@")[0] ||
@@ -59,7 +59,7 @@ export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
     id: user.id,
     email: user.email || "",
     displayName,
-    avatarUrl: profile?.avatar_url || user.user_metadata?.avatar_url || null,
+    avatarUrl: user.user_metadata?.avatar_url || null,
   };
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams } from "next/navigation";
+import { useActiveClient } from "@/contexts/client-context";
 import { MOCK_CLIENT_WORKSPACES, type ClientUser } from "@/data/mock-clients";
 import {
   getClientSettings,
@@ -17,23 +17,33 @@ import { SettingsSaveBar } from "./settings-save-bar";
 import { useToast } from "@/components/ui/toast";
 
 export function SettingsPageContent() {
-  const searchParams = useSearchParams();
+  const { activeClient } = useActiveClient();
   const { showToast } = useToast();
 
-  const clientQuery = searchParams.get("client") || "wexley";
+  const clientKey = activeClient?.slug || (activeClient?.name?.toLowerCase().includes("raven") ? "ravencraft" : "wexley");
   const currentWorkspace =
-    MOCK_CLIENT_WORKSPACES.find((c) => c.id === clientQuery.toLowerCase()) ||
+    MOCK_CLIENT_WORKSPACES.find((c) => c.id === clientKey) ||
     MOCK_CLIENT_WORKSPACES[0];
-  const clientName = currentWorkspace.name;
+  const clientName = activeClient?.name || currentWorkspace.name;
 
   // Persisted (saved) snapshot
-  const [savedSettings, setSavedSettings] = React.useState<WorkspaceSettingsData>(() =>
-    getClientSettings(clientQuery)
-  );
+  const [savedSettings, setSavedSettings] = React.useState<WorkspaceSettingsData>(() => {
+    const s = getClientSettings(clientKey);
+    if (activeClient) {
+      s.general.clientName = activeClient.name;
+      if (activeClient.websiteUrl) {
+        s.general.websiteUrl = activeClient.websiteUrl;
+      }
+      if (activeClient.timezone) {
+        s.general.timezone = activeClient.timezone;
+      }
+    }
+    return s;
+  });
 
   // Form draft working state
   const [draftSettings, setDraftSettings] = React.useState<WorkspaceSettingsData>(() =>
-    getClientSettings(clientQuery)
+    JSON.parse(JSON.stringify(savedSettings))
   );
 
   // Client users state
@@ -42,13 +52,22 @@ export function SettingsPageContent() {
   // Saving simulation
   const [isSaving, setIsSaving] = React.useState(false);
 
-  // Reinitialize when client changes
+  // Reinitialize when active client changes
   React.useEffect(() => {
-    const fresh = getClientSettings(clientQuery);
+    const fresh = getClientSettings(clientKey);
+    if (activeClient) {
+      fresh.general.clientName = activeClient.name;
+      if (activeClient.websiteUrl) {
+        fresh.general.websiteUrl = activeClient.websiteUrl;
+      }
+      if (activeClient.timezone) {
+        fresh.general.timezone = activeClient.timezone;
+      }
+    }
     setSavedSettings(JSON.parse(JSON.stringify(fresh)));
     setDraftSettings(JSON.parse(JSON.stringify(fresh)));
     setUsers(currentWorkspace.users);
-  }, [clientQuery, currentWorkspace]);
+  }, [activeClient?.id, clientKey, currentWorkspace]);
 
   // Compute dirty state
   const isDirty = React.useMemo(() => {

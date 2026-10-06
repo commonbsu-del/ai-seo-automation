@@ -5,9 +5,7 @@
 
 -- ------------------------------------------------------------------
 -- 1. CRITICAL: public.claim_pending_invitations_for_user(uuid, text)
---    Was SECURITY DEFINER in the exposed `public` schema and accepted an
---    arbitrary user_id + email => any caller could RPC it and grant
---    themselves workspace access. Remove from public; trigger-only now.
+--    Remove from public; trigger-only now.
 -- ------------------------------------------------------------------
 DROP FUNCTION IF EXISTS public.claim_pending_invitations_for_user(uuid, text);
 
@@ -31,10 +29,11 @@ BEGIN
       AND status = 'pending'
       AND (expires_at IS NULL OR expires_at > now())
   LOOP
-    -- Never downgrade/overwrite an existing membership role.
-    INSERT INTO public.user_client_access (user_id, client_id, role, created_by)
-    VALUES (target_user_id, v_invitation.client_id, v_invitation.role, v_invitation.invited_by)
-    ON CONFLICT (user_id, client_id) DO NOTHING;
+    -- Insert or update membership in client_members
+    INSERT INTO public.client_members (user_id, client_id, role, active, created_by)
+    VALUES (target_user_id, v_invitation.client_id, v_invitation.role, true, v_invitation.invited_by)
+    ON CONFLICT (client_id, user_id) DO UPDATE
+    SET active = true;
 
     UPDATE public.client_invitations
     SET status = 'accepted', accepted_at = now()
@@ -57,18 +56,16 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  INSERT INTO public.profiles (id, email, display_name, avatar_url)
+  INSERT INTO public.profiles (id, full_name, role, active)
   VALUES (
     new.id,
-    new.email,
-    COALESCE(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1)),
-    new.raw_user_meta_data->>'avatar_url'
+    COALESCE(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
+    'viewer',
+    true
   )
   ON CONFLICT (id) DO UPDATE
   SET
-    email = EXCLUDED.email,
-    display_name = COALESCE(EXCLUDED.display_name, public.profiles.display_name),
-    avatar_url = COALESCE(EXCLUDED.avatar_url, public.profiles.avatar_url),
+    full_name = COALESCE(EXCLUDED.full_name, public.profiles.full_name),
     updated_at = now();
 
   IF new.email_confirmed_at IS NOT NULL THEN
@@ -88,8 +85,6 @@ CREATE TRIGGER on_auth_user_created
 
 -- ------------------------------------------------------------------
 -- 3. auth_private RLS helpers - intentionally callable by `authenticated`
---    (RLS policies execute as the invoking role). Each filters on auth.uid().
---    auth_private is NOT in the Data API exposed schemas, so no RPC surface.
 -- ------------------------------------------------------------------
 REVOKE ALL ON FUNCTION auth_private.has_client_access(uuid)       FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION auth_private.can_manage_client_users(uuid) FROM PUBLIC, anon;

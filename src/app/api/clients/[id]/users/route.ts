@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUser } from "@/lib/auth/user";
 import { getAccessibleClients } from "@/lib/auth/client-access";
 import { canManageUsers, canAssignRole, ROLE_DISPLAY_MAP, DISPLAY_ROLE_MAP } from "@/lib/auth/roles";
@@ -11,9 +12,7 @@ interface MemberRecord {
   user_id?: string;
   profiles: {
     id: string;
-    email: string;
-    display_name: string | null;
-    avatar_url: string | null;
+    full_name: string | null;
   } | null;
 }
 
@@ -50,18 +49,17 @@ export async function GET(
 
     // Query members belonging strictly to this client
     const { data: members, error: membersError } = await supabase
-      .from("user_client_access")
+      .from("client_members")
       .select(`
         role,
         created_at,
         profiles (
           id,
-          email,
-          display_name,
-          avatar_url
+          full_name
         )
       `)
-      .eq("client_id", client.id);
+      .eq("client_id", client.id)
+      .eq("active", true);
 
     // Query pending invitations for this client
     const { data: invitations } = await supabase
@@ -84,14 +82,15 @@ export async function GET(
     const userList = typedMembers.map((m) => {
       const p = m.profiles;
       const roleKey = m.role as ClientRole;
+      const displayName = p?.full_name || "User";
       return {
         id: p?.id || m.user_id || "",
-        name: p?.display_name || p?.email?.split("@")[0] || "User",
-        email: p?.email || "",
+        name: displayName,
+        email: "",
         role: ROLE_DISPLAY_MAP[roleKey] || roleKey,
         dbRole: roleKey,
         status: "Active",
-        avatarInitials: (p?.display_name?.[0] || p?.email?.[0] || "U").toUpperCase(),
+        avatarInitials: (displayName[0] || "U").toUpperCase(),
       };
     });
 
@@ -154,9 +153,9 @@ export async function PATCH(
       return errorResponse("FORBIDDEN", "Cannot assign role higher than your permissions", 403);
     }
 
-    const supabase = await createClient();
+    const supabase = createAdminClient();
     const { error: updateError } = await supabase
-      .from("user_client_access")
+      .from("client_members")
       .update({ role: roleToSet })
       .eq("client_id", client.id)
       .eq("user_id", targetUserId);
@@ -205,9 +204,9 @@ export async function DELETE(
       );
     }
 
-    const supabase = await createClient();
+    const supabase = createAdminClient();
     const { error: deleteError } = await supabase
-      .from("user_client_access")
+      .from("client_members")
       .delete()
       .eq("client_id", client.id)
       .eq("user_id", targetUserId);

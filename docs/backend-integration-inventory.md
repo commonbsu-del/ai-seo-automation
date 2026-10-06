@@ -1,7 +1,7 @@
 # BrandSure SEO — Backend Integration Inventory & Architecture Blueprint
 
-**Phase**: Backend Phase 2 — Supabase Authentication & Client Access  
-**Status**: Phase 2 Complete (Auth & Client Access Real; SEO Data Layer Mock)  
+**Phase**: Backend Phase 3 — Client Context Foundation  
+**Status**: Phase 3 Complete (Auth, Client Access, & Active Client Context Real; SEO Data Layer Mock)  
 **Frontend State**: Frozen at Commit `1cddc40` (`UI COMPLETE - Phase 1 to Phase 12`)  
 **Security Posture**: Zero Browser Secrets Exposed; Server-Validated Sessions & Multi-Tenant RLS  
 
@@ -9,26 +9,27 @@
 
 ## 1. Executive Summary & Architectural Overview
 
-The entire 12-phase frontend for BrandSure SEO is complete and approved. Backend Phase 2 connects real Supabase Authentication, cookie-based session refresh, server-enforced client access, multi-tenant workspace switching, and user role management underneath the frozen approved UI. All SEO domain data (Keywords, Rankings, Products, Competitors, Opportunities, Tasks, Approvals, Reports) remains mock and will transition in subsequent backend phases.
+The entire 12-phase frontend for BrandSure SEO is complete and approved. Backend Phase 3 establishes the end-to-end server-validated **Active Client Context Foundation**, connecting real client workspaces, session-safe cookie persistence, single-client auto-selection, multi-client switching, and stale data prevention across every client-scoped route. All SEO domain data (Keywords, Rankings, Products, Competitors, Opportunities, Tasks, Approvals, Reports) remains mock and will transition in subsequent backend phases.
 
 | Subsystem | State | Data Source / Implementation |
 | :--- | :--- | :--- |
 | **Authentication** | **REAL** | Supabase Auth (`signInWithPassword`, `signInWithOAuth` Google PKCE, `/auth/callback`) |
 | **Session Refresh** | **REAL** | Next.js 16 `src/proxy.ts` cookie-based SSR refresh + `supabase.auth.getClaims()` |
-| **Client Access** | **REAL** | `user_client_access` + `clients` tables with non-recursive RLS in `auth_private` |
-| **Client Selector** | **REAL** | Dynamically loads authorized client workspaces, persists via verified session cookie |
+| **Client Access** | **REAL** | `client_members` + `clients` tables with non-recursive RLS and foreign key profiles |
+| **Active Client Context** | **REAL** | `getCurrentClient()`, `getActiveClientContext()`, server-revalidated preference cookie |
+| **Client Selector** | **REAL** | Dynamically loads authorized client workspaces, updates context, prevents stale data |
 | **Workspace Users** | **REAL** | Client-scoped members, pending invitations (`client_invitations`), role assignments |
 | **User Sign Out** | **REAL** | Supabase `signOut` + cookie clearance (`/api/auth/logout`) |
-| **Dashboard Data** | **MOCK** | `mock-dashboard.ts` (scheduled for Phase 4) |
-| **SEO Manager Data**| **MOCK** | `mock-manager.ts` (scheduled for Phase 5) |
-| **Keywords Data** | **MOCK** | `mock-keywords.ts` (scheduled for Phase 6) |
-| **Rankings Data** | **MOCK** | `mock-rankings.ts` (scheduled for Phase 7) |
-| **Products Data** | **MOCK** | `mock-products.ts` (scheduled for Phase 8) |
-| **Competitors Data**| **MOCK** | `mock-competitors.ts` (scheduled for Phase 9) |
-| **Opportunities** | **MOCK** | `mock-opportunities.ts` (scheduled for Phase 10) |
-| **Tasks & Approvals**| **MOCK** | `mock-tasks.ts`, `mock-approvals.ts` (scheduled for Phase 11) |
-| **Reports Data** | **MOCK** | `mock-reports.ts` (scheduled for Phase 12) |
-| **n8n Workflows** | **DISCONNECTED** | Zero workflows connected in Phase 2; gateway prepared |
+| **Dashboard Data** | **MOCK** | `mock-dashboard.ts` (Active client identity real; domain data scheduled for Phase 4) |
+| **SEO Manager Data**| **MOCK** | `mock-manager.ts` (Active client context real; domain data scheduled for Phase 5) |
+| **Keywords Data** | **MOCK** | `mock-keywords.ts` (Active client context real; domain data scheduled for Phase 6) |
+| **Rankings Data** | **MOCK** | `mock-rankings.ts` (Active client context real; domain data scheduled for Phase 7) |
+| **Products Data** | **MOCK** | `mock-products.ts` (Active client context real; domain data scheduled for Phase 8) |
+| **Competitors Data**| **MOCK** | `mock-competitors.ts` (Active client context real; domain data scheduled for Phase 9) |
+| **Opportunities** | **MOCK** | `mock-opportunities.ts` (Active client context real; domain data scheduled for Phase 10) |
+| **Tasks & Approvals**| **MOCK** | `mock-tasks.ts`, `mock-approvals.ts` (Active client context real; scheduled for Phase 11) |
+| **Reports Data** | **MOCK** | `mock-reports.ts` (Active client context real; scheduled for Phase 12) |
+| **n8n Workflows** | **DISCONNECTED** | Zero workflows connected in Phase 3; gateway prepared |
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐

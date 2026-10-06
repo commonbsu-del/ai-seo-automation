@@ -1,6 +1,7 @@
+import { NextResponse } from "next/server";
 import { getAccessibleClients, getCurrentClient } from "@/lib/auth/client-access";
 import { getCurrentUser } from "@/lib/auth/user";
-import { successResponse, errorResponse } from "@/lib/api/response";
+import { errorResponse } from "@/lib/api/response";
 
 export async function GET() {
   try {
@@ -13,9 +14,16 @@ export async function GET() {
     const clients = await getAccessibleClients();
     const currentClient = await getCurrentClient();
 
-    return successResponse({
+    const payload = {
       clients,
       currentClientId: currentClient?.id || null,
+      activeClient: currentClient,
+    };
+
+    return NextResponse.json({
+      ok: true,
+      ...payload,
+      data: payload,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to load clients";

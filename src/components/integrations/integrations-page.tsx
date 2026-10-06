@@ -16,19 +16,20 @@ import { PlatformServices } from "./platform-services";
 import { EmptyState } from "@/components/shared/empty-state";
 import { useToast } from "@/components/ui/toast";
 
+import { useActiveClient } from "@/contexts/client-context";
+
 export function IntegrationsPageContent() {
   const searchParams = useSearchParams();
   const { showToast } = useToast();
+  const { activeClient } = useActiveClient();
 
-  const clientQuery = searchParams.get("client") || "wexley";
-  const currentWorkspace =
-    MOCK_CLIENT_WORKSPACES.find((c) => c.id === clientQuery.toLowerCase()) ||
-    MOCK_CLIENT_WORKSPACES[0];
-  const clientName = currentWorkspace.name;
+  const clientName = activeClient?.name || "Wexley";
+  const clientId = activeClient?.id || "wexley";
+  const clientSlug = activeClient?.slug || "wexley";
 
   // Client Data Sources State
   const [sources, setSources] = React.useState<ClientDataSource[]>(() =>
-    getClientDataSources(clientQuery)
+    getClientDataSources(clientSlug)
   );
 
   // Sync state tracking per source id
@@ -42,10 +43,10 @@ export function IntegrationsPageContent() {
 
   // Re-initialize sources when active client query changes
   React.useEffect(() => {
-    setSources(getClientDataSources(clientQuery));
+    setSources(getClientDataSources(clientSlug));
     setSyncingMap({});
     setManagingSource(null);
-  }, [clientQuery]);
+  }, [clientSlug]);
 
   // Derived counts for summary strip
   const connectedCount = sources.filter((s) => s.status === "Connected").length;
@@ -91,10 +92,10 @@ export function IntegrationsPageContent() {
   const handleConnectSource = (source: ClientDataSource) => {
     const defaultProperty =
       source.provider === "gsc"
-        ? `sc-domain:${clientQuery}.in`
+        ? `sc-domain:${clientSlug}.in`
         : source.provider === "ga4"
         ? `${clientName} Web — GA4`
-        : `${clientQuery}.myshopify.com`;
+        : `${clientSlug}.myshopify.com`;
 
     setSources((prev) =>
       prev.map((s) =>
@@ -105,7 +106,7 @@ export function IntegrationsPageContent() {
               property: source.provider !== "shopify" ? defaultProperty : undefined,
               storeDomain: source.provider === "shopify" ? defaultProperty : undefined,
               productsCount: source.provider === "shopify" ? 42 : undefined,
-              account: `marketing@${clientQuery}.example`,
+              account: `marketing@${clientSlug}.example`,
               lastSync: "Just now",
               lastSuccessfulSync: "Today just now",
               connectedAt: "Today",
@@ -214,13 +215,13 @@ export function IntegrationsPageContent() {
         status: "Connected",
         property:
           s.provider === "gsc"
-            ? `sc-domain:${clientQuery}.in`
+            ? `sc-domain:${clientSlug}.in`
             : s.provider === "ga4"
             ? `${clientName} Web — GA4`
             : undefined,
-        storeDomain: s.provider === "shopify" ? `${clientQuery}.myshopify.com` : undefined,
+        storeDomain: s.provider === "shopify" ? `${clientSlug}.myshopify.com` : undefined,
         productsCount: s.provider === "shopify" ? 46 : undefined,
-        account: `marketing@${clientQuery}.example`,
+        account: `marketing@${clientSlug}.example`,
         lastSync: "Just now",
         lastSuccessfulSync: "Today just now",
         connectedAt: "Today",

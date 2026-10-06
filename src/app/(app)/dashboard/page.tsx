@@ -28,21 +28,23 @@ import { ErrorState } from "@/components/shared/error-state";
 import { getDashboardData } from "@/data/mock-dashboard";
 import { useToast } from "@/components/ui/toast";
 
+import { useActiveClient } from "@/contexts/client-context";
+
 function DashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const clientQuery = searchParams.get("client") || "wexley";
   const { showToast } = useToast();
+  const { activeClient, switchClient } = useActiveClient();
 
-  // Active client state with sync on URL parameter change
-  const [selectedClientId, setSelectedClientId] = React.useState<string>(clientQuery);
-  const [prevClientQuery, setPrevClientQuery] = React.useState<string>(clientQuery);
+  const activeClientSlug = activeClient?.slug || "wexley";
+  const activeClientName = activeClient?.name || "Wexley";
 
-  if (prevClientQuery !== clientQuery) {
-    setPrevClientQuery(clientQuery);
-    setSelectedClientId(clientQuery);
-  }
-  const dashboardData = getDashboardData(selectedClientId);
+  const rawDashboardData = getDashboardData(activeClientSlug);
+  const dashboardData = React.useMemo(() => ({
+    ...rawDashboardData,
+    clientId: activeClient?.id || rawDashboardData.clientId,
+    clientName: activeClientName,
+  }), [rawDashboardData, activeClient, activeClientName]);
 
   // Simulation controls for review testing
   const [simulationState, setSimulationState] = React.useState<
@@ -130,9 +132,9 @@ function DashboardContent() {
           <div className="inline-flex rounded-md shadow-xs bg-white dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
             <button
               type="button"
-              onClick={() => setSelectedClientId("wexley")}
+              onClick={() => switchClient("wexley")}
               className={`px-2 py-0.5 text-xs rounded transition-colors ${
-                selectedClientId === "wexley"
+                activeClientSlug === "wexley"
                   ? "bg-blue-600 text-white font-semibold"
                   : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
               }`}
@@ -141,9 +143,9 @@ function DashboardContent() {
             </button>
             <button
               type="button"
-              onClick={() => setSelectedClientId("ravencraft")}
+              onClick={() => switchClient("ravencraft")}
               className={`px-2 py-0.5 text-xs rounded transition-colors ${
-                selectedClientId === "ravencraft"
+                activeClientSlug === "ravencraft"
                   ? "bg-blue-600 text-white font-semibold"
                   : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
               }`}
@@ -283,7 +285,7 @@ function DashboardContent() {
           title="No SEO data yet"
           description={`Connect Google Search Console, Analytics 4, or Shopify and run your first automated SEO sync to populate ${dashboardData.clientName} command centre.`}
           actionText="Manage Integrations"
-          onAction={() => router.push(`/clients/${selectedClientId}/integrations`)}
+          onAction={() => router.push(activeClient?.id ? `/clients/${activeClient.id}/integrations` : "/integrations")}
           secondaryActionText="Restore Mock Data"
           onSecondaryAction={() => setSimulationState("normal")}
         />

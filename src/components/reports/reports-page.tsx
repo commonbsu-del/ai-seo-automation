@@ -23,22 +23,29 @@ const INITIAL_FILTERS: ReportsFilterState = {
   generatedBy: 'all',
 };
 
+import { useActiveClient } from '@/contexts/client-context';
+
 export function ReportsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
+  const { activeClient } = useActiveClient();
 
   // Client context
-  const clientQuery = searchParams.get('client') || 'wexley';
-  const currentWorkspace =
-    MOCK_CLIENT_WORKSPACES.find((c) => c.id === clientQuery.toLowerCase()) ||
-    MOCK_CLIENT_WORKSPACES[0];
-  const clientName = currentWorkspace.name;
+  const clientName = activeClient?.name || 'Wexley';
+  const clientId = activeClient?.id || 'wexley';
+  const clientSlug = activeClient?.slug || 'wexley';
 
   // State
-  const [reports, setReports] = React.useState<ReportRecord[]>(
-    MOCK_REPORTS.filter((r) => r.clientId === clientQuery.toLowerCase())
+  const [reports, setReports] = React.useState<ReportRecord[]>(() =>
+    MOCK_REPORTS.filter((r) => r.clientId === clientSlug.toLowerCase() || r.clientId === clientId.toLowerCase())
   );
+
+  React.useEffect(() => {
+    setReports(
+      MOCK_REPORTS.filter((r) => r.clientId === clientSlug.toLowerCase() || r.clientId === clientId.toLowerCase())
+    );
+  }, [clientSlug, clientId]);
   const [filters, setFilters] = React.useState<ReportsFilterState>(INITIAL_FILTERS);
   const [sortBy, setSortBy] = React.useState('newest');
   const [generateOpen, setGenerateOpen] = React.useState(false);

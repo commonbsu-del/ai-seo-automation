@@ -25,10 +25,13 @@ const INITIAL_FILTERS: ApprovalsFilterState = {
   source: 'all',
 };
 
+import { useActiveClient } from '@/contexts/client-context';
+
 export function ApprovalsPageContent() {
   const searchParams = useSearchParams();
-  const clientQuery = searchParams.get('client') || 'wexley';
-  const clientName = clientQuery === 'ravencraft' ? 'Ravencraft' : 'Wexley';
+  const { activeClient } = useActiveClient();
+  const clientName = activeClient?.name || 'Wexley';
+  const clientId = activeClient?.id || 'wexley';
 
   const [approvals, setApprovals] = useState<ApprovalItem[]>(MOCK_APPROVALS);
   const [activeTab, setActiveTab] = useState<ApprovalStatus>('Pending');

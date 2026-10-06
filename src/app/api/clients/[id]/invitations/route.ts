@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUser } from "@/lib/auth/user";
 import { getAccessibleClients } from "@/lib/auth/client-access";
 import { canManageUsers, canAssignRole, DISPLAY_ROLE_MAP } from "@/lib/auth/roles";
@@ -72,7 +72,7 @@ export async function POST(
       );
     }
 
-    const supabase = await createClient();
+    const supabase = createAdminClient();
 
     // Check if invitation already pending
     const { data: existingInvite } = await supabase

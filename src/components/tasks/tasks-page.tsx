@@ -59,10 +59,13 @@ const PRIORITY_ORDER: Record<TaskPriority, number> = {
   Low: 3,
 };
 
+import { useActiveClient } from '@/contexts/client-context';
+
 export function TasksPageContent() {
   const searchParams = useSearchParams();
-  const clientQuery = searchParams.get('client') || 'wexley';
-  const clientName = clientQuery === 'ravencraft' ? 'Ravencraft' : 'Wexley';
+  const { activeClient } = useActiveClient();
+  const clientName = activeClient?.name || 'Wexley';
+  const clientId = activeClient?.id || 'wexley';
 
   const [tasks, setTasks] = useState<TaskItem[]>(MOCK_TASKS);
   const [viewMode, setViewMode] = useState<'list' | 'board'>('list');

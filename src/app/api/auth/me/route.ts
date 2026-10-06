@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/user";
 import { getCurrentClient, getAccessibleClients } from "@/lib/auth/client-access";
 import { successResponse, errorResponse } from "@/lib/api/response";
@@ -13,10 +14,19 @@ export async function GET() {
     const currentClient = await getCurrentClient();
     const accessibleClients = await getAccessibleClients();
 
-    return successResponse({
+    const payload = {
       user,
+      clients: accessibleClients,
+      activeClient: currentClient,
+      role: currentClient?.role || null,
       currentClient,
       accessibleClientsCount: accessibleClients.length,
+    };
+
+    return NextResponse.json({
+      ok: true,
+      ...payload,
+      data: payload,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to get auth status";
