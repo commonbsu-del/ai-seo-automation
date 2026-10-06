@@ -61,13 +61,21 @@ const PRIORITY_ORDER: Record<TaskPriority, number> = {
 
 import { useActiveClient } from '@/contexts/client-context';
 
-export function TasksPageContent() {
+export function TasksPageContent({ initialTasks }: { initialTasks?: TaskItem[] }) {
   const searchParams = useSearchParams();
   const { activeClient } = useActiveClient();
   const clientName = activeClient?.name || 'Wexley';
   const clientId = activeClient?.id || 'wexley';
 
-  const [tasks, setTasks] = useState<TaskItem[]>(MOCK_TASKS);
+  const [tasks, setTasks] = useState<TaskItem[]>(() =>
+    initialTasks !== undefined ? initialTasks : MOCK_TASKS
+  );
+
+  React.useEffect(() => {
+    if (initialTasks !== undefined) {
+      setTasks(initialTasks);
+    }
+  }, [initialTasks]);
   const [viewMode, setViewMode] = useState<'list' | 'board'>('list');
   const [filters, setFilters] = useState<TasksFilterState>(INITIAL_FILTERS);
   const [columns, setColumns] = useState<TasksColumnVisibility>(INITIAL_COLUMNS);

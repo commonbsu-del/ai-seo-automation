@@ -8,7 +8,15 @@ export const metadata: Metadata = {
     "Keyword universe discovery, intent clusters, competitive search difficulty, and ranking intelligence.",
 };
 
-export default function KeywordsPage() {
+import { getCurrentClient } from "@/lib/auth/client-access";
+import { getClientKeywords } from "@/lib/data/keywords";
+
+export default async function KeywordsPage() {
+  const activeClient = await getCurrentClient();
+  const { data: initialKeywords, kpis: initialKpis } = activeClient
+    ? await getClientKeywords(activeClient.id, { pageSize: 100 })
+    : { data: [], kpis: undefined };
+
   return (
     <React.Suspense
       fallback={
@@ -24,7 +32,7 @@ export default function KeywordsPage() {
         </div>
       }
     >
-      <KeywordsPageContent />
+      <KeywordsPageContent initialKeywords={initialKeywords} initialKpis={initialKpis} />
     </React.Suspense>
   );
 }

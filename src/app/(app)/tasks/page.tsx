@@ -1,13 +1,19 @@
 import { Suspense } from 'react';
 import { Metadata } from 'next';
 import { TasksPageContent } from '@/components/tasks/tasks-page';
+import { getCurrentClient } from '@/lib/auth/client-access';
+import { getClientTasks } from '@/lib/data/tasks';
 
 export const metadata: Metadata = {
   title: 'SEO Tasks | BrandSure SEO',
   description: 'Plan, assign, and track SEO execution work and optimization deliverables for client workspaces.',
 };
 
-export default function TasksPage() {
+export default async function TasksPage() {
+  const activeClient = await getCurrentClient();
+  const tasksResult = activeClient ? await getClientTasks(activeClient.id) : null;
+  const initialTasks = tasksResult ? tasksResult.data : [];
+
   return (
     <Suspense
       fallback={
@@ -23,7 +29,7 @@ export default function TasksPage() {
         </div>
       }
     >
-      <TasksPageContent />
+      <TasksPageContent initialTasks={initialTasks} />
     </Suspense>
   );
 }

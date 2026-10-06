@@ -30,15 +30,22 @@ import {
   X
 } from 'lucide-react';
 
+import type { ProductDetailItem } from '@/data/mock-products';
+
 interface ProductDetailPageContentProps {
   productId: string;
+  initialProduct?: ProductDetailItem | null;
 }
 
-export function ProductDetailPageContent({ productId }: ProductDetailPageContentProps) {
+export function ProductDetailPageContent({
+  productId,
+  initialProduct,
+}: ProductDetailPageContentProps) {
   // Load product detail or fallback
   const productDetail = React.useMemo(() => {
+    if (initialProduct !== undefined) return initialProduct;
     return getProductDetailById(productId);
-  }, [productId]);
+  }, [productId, initialProduct]);
 
   const [activeTab, setActiveTab] = React.useState('overview');
   const [isAuditOpen, setIsAuditOpen] = React.useState(false);

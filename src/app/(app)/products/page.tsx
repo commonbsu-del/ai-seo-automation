@@ -1,13 +1,20 @@
 import { Suspense } from 'react';
 import { Metadata } from 'next';
 import { ProductsPageContent } from '@/components/products/products-page';
+import { getCurrentClient } from '@/lib/auth/client-access';
+import { getClientProducts } from '@/lib/data/products';
 
 export const metadata: Metadata = {
   title: 'Products | BrandSure SEO',
   description: 'Monitor Product SEO health, search visibility and optimization issues.',
 };
 
-export default function ProductsPage() {
+export default async function ProductsPage() {
+  const activeClient = await getCurrentClient();
+  const productsResult = activeClient ? await getClientProducts(activeClient.id) : null;
+  const initialProducts = productsResult ? productsResult.data : [];
+  const initialKpis = productsResult ? productsResult.kpis : undefined;
+
   return (
     <Suspense
       fallback={
@@ -23,7 +30,7 @@ export default function ProductsPage() {
         </div>
       }
     >
-      <ProductsPageContent />
+      <ProductsPageContent initialProducts={initialProducts} initialKpis={initialKpis} />
     </Suspense>
   );
 }

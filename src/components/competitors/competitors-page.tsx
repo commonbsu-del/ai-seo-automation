@@ -48,7 +48,13 @@ const INITIAL_COLUMNS: CompetitorsColumnVisibilityState = {
 
 import { useActiveClient } from '@/contexts/client-context';
 
-export function CompetitorsPageContent() {
+interface CompetitorsPageContentProps {
+  initialCompetitors?: CompetitorItem[];
+}
+
+export function CompetitorsPageContent({
+  initialCompetitors,
+}: CompetitorsPageContentProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
@@ -59,7 +65,9 @@ export function CompetitorsPageContent() {
   const clientId = activeClient?.id || 'wexley';
 
   // Local state for competitors list
-  const [competitors, setCompetitors] = React.useState<CompetitorItem[]>(MOCK_COMPETITORS);
+  const [competitors, setCompetitors] = React.useState<CompetitorItem[]>(
+    initialCompetitors !== undefined ? initialCompetitors : MOCK_COMPETITORS
+  );
   const [filters, setFilters] = React.useState<CompetitorsFilterState>(INITIAL_FILTERS);
   const [summaryFilter, setSummaryFilter] = React.useState<CompetitorSummaryFilter>('all');
   const [sortField, setSortField] = React.useState<CompetitorSortField>('rankingKeywords');

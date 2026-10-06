@@ -7,7 +7,15 @@ export const metadata: Metadata = {
   description: 'Prioritize and execute high-impact SEO growth opportunities across keywords, rankings, products, and technical health.',
 };
 
-export default function OpportunitiesPage() {
+import { getCurrentClient } from '@/lib/auth/client-access';
+import { getClientOpportunities } from '@/lib/data/opportunities';
+
+export default async function OpportunitiesPage() {
+  const activeClient = await getCurrentClient();
+  const { data: initialOpportunities } = activeClient
+    ? await getClientOpportunities(activeClient.id, { pageSize: 100 })
+    : { data: [] };
+
   return (
     <Suspense
       fallback={
@@ -23,7 +31,7 @@ export default function OpportunitiesPage() {
         </div>
       }
     >
-      <OpportunitiesPageContent />
+      <OpportunitiesPageContent initialOpportunities={initialOpportunities} />
     </Suspense>
   );
 }

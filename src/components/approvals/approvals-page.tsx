@@ -27,13 +27,21 @@ const INITIAL_FILTERS: ApprovalsFilterState = {
 
 import { useActiveClient } from '@/contexts/client-context';
 
-export function ApprovalsPageContent() {
+export function ApprovalsPageContent({ initialApprovals }: { initialApprovals?: ApprovalItem[] }) {
   const searchParams = useSearchParams();
   const { activeClient } = useActiveClient();
   const clientName = activeClient?.name || 'Wexley';
   const clientId = activeClient?.id || 'wexley';
 
-  const [approvals, setApprovals] = useState<ApprovalItem[]>(MOCK_APPROVALS);
+  const [approvals, setApprovals] = useState<ApprovalItem[]>(() =>
+    initialApprovals !== undefined ? initialApprovals : MOCK_APPROVALS
+  );
+
+  React.useEffect(() => {
+    if (initialApprovals !== undefined) {
+      setApprovals(initialApprovals);
+    }
+  }, [initialApprovals]);
   const [activeTab, setActiveTab] = useState<ApprovalStatus>('Pending');
   const [filters, setFilters] = useState<ApprovalsFilterState>(INITIAL_FILTERS);
   const [selectedApproval, setSelectedApproval] = useState<ApprovalItem | null>(null);

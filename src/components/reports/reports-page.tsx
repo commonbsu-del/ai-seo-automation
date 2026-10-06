@@ -25,7 +25,7 @@ const INITIAL_FILTERS: ReportsFilterState = {
 
 import { useActiveClient } from '@/contexts/client-context';
 
-export function ReportsPageContent() {
+export function ReportsPageContent({ initialReports }: { initialReports?: ReportRecord[] }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
@@ -36,16 +36,20 @@ export function ReportsPageContent() {
   const clientId = activeClient?.id || 'wexley';
   const clientSlug = activeClient?.slug || 'wexley';
 
-  // State
+  // State from real stored Supabase reports
   const [reports, setReports] = React.useState<ReportRecord[]>(() =>
-    MOCK_REPORTS.filter((r) => r.clientId === clientSlug.toLowerCase() || r.clientId === clientId.toLowerCase())
+    initialReports !== undefined ? initialReports : MOCK_REPORTS.filter((r) => r.clientId === clientSlug.toLowerCase() || r.clientId === clientId.toLowerCase())
   );
 
   React.useEffect(() => {
-    setReports(
-      MOCK_REPORTS.filter((r) => r.clientId === clientSlug.toLowerCase() || r.clientId === clientId.toLowerCase())
-    );
-  }, [clientSlug, clientId]);
+    if (initialReports !== undefined) {
+      setReports(initialReports);
+    } else {
+      setReports(
+        MOCK_REPORTS.filter((r) => r.clientId === clientSlug.toLowerCase() || r.clientId === clientId.toLowerCase())
+      );
+    }
+  }, [initialReports, clientSlug, clientId]);
   const [filters, setFilters] = React.useState<ReportsFilterState>(INITIAL_FILTERS);
   const [sortBy, setSortBy] = React.useState('newest');
   const [generateOpen, setGenerateOpen] = React.useState(false);

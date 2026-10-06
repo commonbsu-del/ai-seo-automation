@@ -1,7 +1,7 @@
 # BrandSure SEO — Backend Integration Inventory & Architecture Blueprint
 
-**Phase**: Backend Phase 3 — Client Context Foundation  
-**Status**: Phase 3 Complete (Auth, Client Access, & Active Client Context Real; SEO Data Layer Mock)  
+**Phase**: Backend Phase 4 — Supabase Frontend Data Layer  
+**Status**: Phase 4 Complete (Auth, Client Access, Active Context, and Frontend Data Layer REAL; n8n Disconnected)  
 **Frontend State**: Frozen at Commit `1cddc40` (`UI COMPLETE - Phase 1 to Phase 12`)  
 **Security Posture**: Zero Browser Secrets Exposed; Server-Validated Sessions & Multi-Tenant RLS  
 
@@ -9,27 +9,26 @@
 
 ## 1. Executive Summary & Architectural Overview
 
-The entire 12-phase frontend for BrandSure SEO is complete and approved. Backend Phase 3 establishes the end-to-end server-validated **Active Client Context Foundation**, connecting real client workspaces, session-safe cookie persistence, single-client auto-selection, multi-client switching, and stale data prevention across every client-scoped route. All SEO domain data (Keywords, Rankings, Products, Competitors, Opportunities, Tasks, Approvals, Reports) remains mock and will transition in subsequent backend phases.
+The entire 12-phase frontend for BrandSure SEO is complete and approved. Backend Phase 4 establishes the end-to-end server-validated **Supabase Frontend Data Layer**, connecting real client-scoped Supabase data across all 10 core pages. All reads are real and client-scoped via Row Level Security. All n8n workflow actions remain disconnected.
 
-| Subsystem | State | Data Source / Implementation |
-| :--- | :--- | :--- |
-| **Authentication** | **REAL** | Supabase Auth (`signInWithPassword`, `signInWithOAuth` Google PKCE, `/auth/callback`) |
-| **Session Refresh** | **REAL** | Next.js 16 `src/proxy.ts` cookie-based SSR refresh + `supabase.auth.getClaims()` |
-| **Client Access** | **REAL** | `client_members` + `clients` tables with non-recursive RLS and foreign key profiles |
-| **Active Client Context** | **REAL** | `getCurrentClient()`, `getActiveClientContext()`, server-revalidated preference cookie |
-| **Client Selector** | **REAL** | Dynamically loads authorized client workspaces, updates context, prevents stale data |
-| **Workspace Users** | **REAL** | Client-scoped members, pending invitations (`client_invitations`), role assignments |
-| **User Sign Out** | **REAL** | Supabase `signOut` + cookie clearance (`/api/auth/logout`) |
-| **Dashboard Data** | **MOCK** | `mock-dashboard.ts` (Active client identity real; domain data scheduled for Phase 4) |
-| **SEO Manager Data**| **MOCK** | `mock-manager.ts` (Active client context real; domain data scheduled for Phase 5) |
-| **Keywords Data** | **MOCK** | `mock-keywords.ts` (Active client context real; domain data scheduled for Phase 6) |
-| **Rankings Data** | **MOCK** | `mock-rankings.ts` (Active client context real; domain data scheduled for Phase 7) |
-| **Products Data** | **MOCK** | `mock-products.ts` (Active client context real; domain data scheduled for Phase 8) |
-| **Competitors Data**| **MOCK** | `mock-competitors.ts` (Active client context real; domain data scheduled for Phase 9) |
-| **Opportunities** | **MOCK** | `mock-opportunities.ts` (Active client context real; domain data scheduled for Phase 10) |
-| **Tasks & Approvals**| **MOCK** | `mock-tasks.ts`, `mock-approvals.ts` (Active client context real; scheduled for Phase 11) |
-| **Reports Data** | **MOCK** | `mock-reports.ts` (Active client context real; scheduled for Phase 12) |
-| **n8n Workflows** | **DISCONNECTED** | Zero workflows connected in Phase 3; gateway prepared |
+| Subsystem / Page | Read State | Action State | Data Source / Implementation |
+| :--- | :--- | :--- | :--- |
+| **Authentication** | **REAL** | **REAL** | Supabase Auth (`signInWithPassword`, `signInWithOAuth` Google PKCE, `/auth/callback`) |
+| **Session Refresh** | **REAL** | **REAL** | Next.js 16 `src/proxy.ts` cookie-based SSR refresh + `supabase.auth.getClaims()` |
+| **Client Access** | **REAL** | **REAL** | `client_members` + `clients` tables with non-recursive RLS and foreign key profiles |
+| **Active Client Context** | **REAL** | **REAL** | `getCurrentClient()`, `getActiveClientContext()`, server-revalidated preference cookie |
+| **Client Selector** | **REAL** | **REAL** | Dynamically loads authorized client workspaces, updates context, prevents stale data |
+| **Dashboard** | **REAL** | **MOCK / NOT CONNECTED** | Aggregates `gsc_monthly_comparisons`, `page_analytics`, `rankings`, `products`, `seo_tasks` |
+| **Keywords** | **REAL** | **MOCK / NOT CONNECTED** | `public.keywords`, `keyword_metrics`; Research Keywords action disconnected |
+| **Rankings** | **REAL** | **MOCK / NOT CONNECTED** | `public.rankings` (2,580 rows), dynamic distribution calculation; Refresh action disconnected |
+| **Products** | **REAL** | **MOCK / NOT CONNECTED** | `public.products` (226 rows), `getClientProductDetail`; Run Audit action disconnected |
+| **Competitors** | **REAL** | **MOCK / NOT CONNECTED** | `public.seo_competitors` (28 rows), `seo_competitor_urls`; Refresh Analysis disconnected |
+| **Opportunities** | **REAL** | **MOCK / NOT CONNECTED** | `public.seo_findings` (61 rows); Convert to Task action disconnected |
+| **Tasks** | **REAL** | **MOCK / NOT CONNECTED** | `public.seo_tasks` (4 rows, 18 history items); Automation disconnected |
+| **Approvals** | **REAL** | **MOCK / NOT CONNECTED** | `public.seo_approvals` (3 rows, 8 history items); Implement action disconnected |
+| **Reports** | **REAL** | **MOCK / NOT CONNECTED** | `public.seo_reports` (5 rows); Generate Report action disconnected |
+| **Integrations** | **REAL** | **MOCK / NOT CONNECTED** | `public.client_integrations` (8 rows, credentials omitted); Reconnect action disconnected |
+| **n8n Workflows** | **DISCONNECTED** | **DISCONNECTED** | Zero workflows connected in Phase 4; read-only data layer |
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐

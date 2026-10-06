@@ -18,7 +18,7 @@ import { useToast } from "@/components/ui/toast";
 
 import { useActiveClient } from "@/contexts/client-context";
 
-export function IntegrationsPageContent() {
+export function IntegrationsPageContent({ initialSources }: { initialSources?: ClientDataSource[] }) {
   const searchParams = useSearchParams();
   const { showToast } = useToast();
   const { activeClient } = useActiveClient();
@@ -27,9 +27,9 @@ export function IntegrationsPageContent() {
   const clientId = activeClient?.id || "wexley";
   const clientSlug = activeClient?.slug || "wexley";
 
-  // Client Data Sources State
+  // Real Client Data Sources State from Supabase
   const [sources, setSources] = React.useState<ClientDataSource[]>(() =>
-    getClientDataSources(clientSlug)
+    initialSources && initialSources.length > 0 ? initialSources : getClientDataSources(clientSlug)
   );
 
   // Sync state tracking per source id
@@ -41,12 +41,16 @@ export function IntegrationsPageContent() {
   // Manage Sheet state
   const [managingSource, setManagingSource] = React.useState<ClientDataSource | null>(null);
 
-  // Re-initialize sources when active client query changes
+  // Update sources when initialSources changes (e.g. On active client switch)
   React.useEffect(() => {
-    setSources(getClientDataSources(clientSlug));
+    if (initialSources && initialSources.length > 0) {
+      setSources(initialSources);
+    } else {
+      setSources(getClientDataSources(clientSlug));
+    }
     setSyncingMap({});
     setManagingSource(null);
-  }, [clientSlug]);
+  }, [initialSources, clientSlug]);
 
   // Derived counts for summary strip
   const connectedCount = sources.filter((s) => s.status === "Connected").length;

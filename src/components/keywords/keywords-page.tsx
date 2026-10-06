@@ -52,11 +52,22 @@ const INITIAL_COLUMNS: ColumnVisibilityState = {
 
 import { useActiveClient } from "@/contexts/client-context";
 
-export function KeywordsPageContent() {
+interface KeywordsPageContentProps {
+  initialKeywords?: KeywordItem[];
+  initialKpis?: typeof WEXLEY_KEYWORD_KPIS;
+}
+
+export function KeywordsPageContent({
+  initialKeywords,
+  initialKpis,
+}: KeywordsPageContentProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
   const { activeClient } = useActiveClient();
+
+  const baseKeywords = initialKeywords !== undefined ? initialKeywords : MOCK_KEYWORDS;
+  const baseKpis = initialKpis || WEXLEY_KEYWORD_KPIS;
 
   // Active client context
   const clientName = activeClient?.name || "Wexley";
@@ -166,7 +177,7 @@ export function KeywordsPageContent() {
   const filteredKeywords = React.useMemo(() => {
     if (simulationState === "empty") return [];
 
-    return MOCK_KEYWORDS.filter((item) => {
+    return baseKeywords.filter((item) => {
       // 1. Search filter
       if (filters.search) {
         const q = filters.search.toLowerCase();
@@ -351,7 +362,7 @@ export function KeywordsPageContent() {
             </Button>
           </div>
         </div>
-      ) : simulationState === "empty" ? (
+      ) : simulationState === "empty" || baseKeywords.length === 0 ? (
         /* EMPTY STATE */
         <KeywordEmptyState
           clientName={clientName}
@@ -361,7 +372,7 @@ export function KeywordsPageContent() {
         <>
           {/* SECTION 2 — KPI SUMMARY */}
           <KeywordsKpis
-            kpis={WEXLEY_KEYWORD_KPIS}
+            kpis={baseKpis}
             activeFilter={kpiFilter}
             onSelectKpi={handleSelectKpi}
           />

@@ -51,7 +51,13 @@ const INITIAL_COLUMNS: OpportunitiesColumnVisibilityState = {
 
 import { useActiveClient } from '@/contexts/client-context';
 
-export function OpportunitiesPageContent() {
+interface OpportunitiesPageContentProps {
+  initialOpportunities?: OpportunityItem[];
+}
+
+export function OpportunitiesPageContent({
+  initialOpportunities,
+}: OpportunitiesPageContentProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
@@ -62,7 +68,9 @@ export function OpportunitiesPageContent() {
   const clientId = activeClient?.id || 'wexley';
 
   // Local state for opportunities
-  const [opportunities, setOpportunities] = React.useState<OpportunityItem[]>(MOCK_OPPORTUNITIES);
+  const [opportunities, setOpportunities] = React.useState<OpportunityItem[]>(
+    initialOpportunities !== undefined ? initialOpportunities : MOCK_OPPORTUNITIES
+  );
   const [filters, setFilters] = React.useState<OpportunitiesFilterState>(INITIAL_FILTERS);
   const [summaryFilter, setSummaryFilter] = React.useState<OpportunitySummaryFilter>('all');
   const [viewMode, setViewMode] = React.useState<'table' | 'cards'>('table');

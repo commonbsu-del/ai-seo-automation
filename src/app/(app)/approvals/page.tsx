@@ -1,13 +1,19 @@
 import { Suspense } from 'react';
 import { Metadata } from 'next';
 import { ApprovalsPageContent } from '@/components/approvals/approvals-page';
+import { getCurrentClient } from '@/lib/auth/client-access';
+import { getClientApprovals } from '@/lib/data/approvals';
 
 export const metadata: Metadata = {
   title: 'SEO Approvals | BrandSure SEO',
   description: 'Review and approve proposed SEO changes, titles, meta descriptions, schema, and content updates.',
 };
 
-export default function ApprovalsPage() {
+export default async function ApprovalsPage() {
+  const activeClient = await getCurrentClient();
+  const approvalsResult = activeClient ? await getClientApprovals(activeClient.id) : null;
+  const initialApprovals = approvalsResult ? approvalsResult.data : [];
+
   return (
     <Suspense
       fallback={
@@ -24,7 +30,7 @@ export default function ApprovalsPage() {
         </div>
       }
     >
-      <ApprovalsPageContent />
+      <ApprovalsPageContent initialApprovals={initialApprovals} />
     </Suspense>
   );
 }

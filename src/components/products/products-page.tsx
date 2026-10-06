@@ -8,6 +8,7 @@ import {
   MOCK_PRODUCTS,
   WEXLEY_PRODUCTS_KPIS,
   type ProductDetailItem,
+  type ProductsKPIs,
 } from '@/data/mock-products';
 import { ProductsHeader } from './products-header';
 import { ProductsKpis, type ProductKpiFilter } from './products-kpis';
@@ -47,7 +48,13 @@ const INITIAL_COLUMNS: ProductsColumnVisibilityState = {
 
 import { useActiveClient } from '@/contexts/client-context';
 
-export function ProductsPageContent() {
+export function ProductsPageContent({
+  initialProducts,
+  initialKpis,
+}: {
+  initialProducts?: ProductDetailItem[];
+  initialKpis?: ProductsKPIs;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
@@ -56,6 +63,24 @@ export function ProductsPageContent() {
   // Dynamic client detection
   const clientName = activeClient?.name || 'Wexley';
   const clientId = activeClient?.id || 'wexley';
+
+  const [productList, setProductList] = React.useState<ProductDetailItem[]>(() =>
+    initialProducts !== undefined ? initialProducts : MOCK_PRODUCTS
+  );
+
+  React.useEffect(() => {
+    if (initialProducts !== undefined) {
+      setProductList(initialProducts);
+    }
+  }, [initialProducts]);
+
+  const kpis = initialKpis || {
+    total: productList.length,
+    healthy: productList.filter((p) => p.healthTier === 'healthy').length,
+    needsAttention: productList.filter((p) => p.healthTier === 'needs_attention').length,
+    critical: productList.filter((p) => p.healthTier === 'critical').length,
+    notAudited: productList.filter((p) => p.healthTier === 'not_audited').length,
+  };
 
   const [lastAudit, setLastAudit] = React.useState('Today, 10:30 AM');
 
@@ -145,7 +170,7 @@ export function ProductsPageContent() {
 
   // Filtered & Sorted products
   const filteredAndSortedProducts = React.useMemo(() => {
-    let result = [...MOCK_PRODUCTS];
+    let result = [...productList];
 
     // 1. Search filter (product title, main keyword, category, url)
     if (filters.search.trim()) {
@@ -300,18 +325,18 @@ export function ProductsPageContent() {
 
       {/* 2. COMPACT PRODUCT HEALTH SUMMARY STRIP */}
       <ProductsKpis
-        kpis={WEXLEY_PRODUCTS_KPIS}
+        kpis={kpis}
         activeFilter={kpiFilter}
         onFilterChange={handleKpiFilterChange}
       />
 
       {/* 3. OPTIONAL ATTENTION BAR */}
-      {WEXLEY_PRODUCTS_KPIS.critical > 0 && kpiFilter !== 'critical' && filters.health !== 'critical' && (
+      {kpis.critical > 0 && kpiFilter !== 'critical' && filters.health !== 'critical' && (
         <div className="flex items-center justify-between px-3 py-1.5 rounded-lg border border-rose-500/20 bg-rose-500/5 text-xs text-rose-300">
           <div className="flex items-center gap-2">
             <span className="flex h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
             <span>
-              <strong className="font-semibold text-rose-200">{WEXLEY_PRODUCTS_KPIS.critical} products</strong> need urgent attention
+              <strong className="font-semibold text-rose-200">{kpis.critical} products</strong> need urgent attention
             </span>
           </div>
           <button

@@ -8,7 +8,15 @@ export const metadata: Metadata = {
     'Monitor keyword positions, movement, ranking distribution and SERP history for tracked clients.',
 };
 
-export default function RankingsPage() {
+import { getCurrentClient } from '@/lib/auth/client-access';
+import { getClientRankings } from '@/lib/data/rankings';
+
+export default async function RankingsPage() {
+  const activeClient = await getCurrentClient();
+  const { data: initialRankings } = activeClient
+    ? await getClientRankings(activeClient.id, { pageSize: 100 })
+    : { data: [] };
+
   return (
     <React.Suspense
       fallback={
@@ -25,7 +33,7 @@ export default function RankingsPage() {
         </div>
       }
     >
-      <RankingsPageContent />
+      <RankingsPageContent initialRankings={initialRankings} />
     </React.Suspense>
   );
 }

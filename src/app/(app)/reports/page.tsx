@@ -1,5 +1,7 @@
 import { Suspense } from 'react';
 import { ReportsPageContent } from '@/components/reports/reports-page';
+import { getCurrentClient } from '@/lib/auth/client-access';
+import { getClientReports } from '@/lib/data/reports';
 
 export const metadata = {
   title: 'SEO Reports | BrandSure SEO',
@@ -7,7 +9,11 @@ export const metadata = {
     'Generate, review and share professional SEO performance reports for your clients.',
 };
 
-export default function ReportsPage() {
+export default async function ReportsPage() {
+  const activeClient = await getCurrentClient();
+  const reportsResult = activeClient ? await getClientReports(activeClient.id) : null;
+  const initialReports = reportsResult ? reportsResult.data : [];
+
   return (
     <Suspense
       fallback={
@@ -23,7 +29,7 @@ export default function ReportsPage() {
         </div>
       }
     >
-      <ReportsPageContent />
+      <ReportsPageContent initialReports={initialReports} />
     </Suspense>
   );
 }

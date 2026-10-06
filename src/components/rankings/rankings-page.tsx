@@ -52,12 +52,25 @@ const INITIAL_COLUMNS: RankingsColumnVisibilityState = {
 };
 
 import { useActiveClient } from '@/contexts/client-context';
+import type { RankingsKPIs, DistributionBucket } from '@/data/mock-rankings';
 
-export function RankingsPageContent() {
+interface RankingsPageContentProps {
+  initialRankings?: RankingItem[];
+  initialKpis?: RankingsKPIs;
+  initialDistribution?: DistributionBucket[];
+}
+
+export function RankingsPageContent({
+  initialRankings,
+  initialKpis,
+  initialDistribution,
+}: RankingsPageContentProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
   const { activeClient } = useActiveClient();
+
+  const baseRankings = initialRankings !== undefined ? initialRankings : MOCK_RANKINGS;
 
   // Client context
   const clientName = activeClient?.name || 'Wexley';
@@ -203,16 +216,55 @@ export function RankingsPageContent() {
     setCurrentPage(1);
   };
 
-  // Refresh rankings completed
   const handleRefreshComplete = () => {
     setLastChecked('Just now');
   };
+
+  // Calculate dynamic KPIs from base data if not supplied
+  const calculatedKpis = React.useMemo(() => {
+    if (initialKpis) return initialKpis;
+    const tracked = baseRankings.length;
+    let top3 = 0, top10 = 0, top20 = 0, improved = 0, declined = 0, newCount = 0, droppedOut = 0;
+    baseRankings.forEach((r) => {
+      if (r.currentPosition !== null && r.currentPosition <= 3) top3++;
+      if (r.currentPosition !== null && r.currentPosition <= 10) top10++;
+      if (r.currentPosition !== null && r.currentPosition <= 20) top20++;
+      if (r.movementType === 'improved') improved++;
+      if (r.movementType === 'declined') declined++;
+      if (r.movementType === 'new') newCount++;
+      if (r.movementType === 'dropped_out') droppedOut++;
+    });
+    return { tracked, top3, top10, top20, improved, declined, newCount, droppedOut };
+  }, [baseRankings, initialKpis]);
+
+  // Calculate dynamic Distribution from base data if not supplied
+  const calculatedDistribution = React.useMemo(() => {
+    if (initialDistribution) return initialDistribution;
+    let top3 = 0, pos4_10 = 0, pos11_20 = 0, pos21_50 = 0, pos51_100 = 0, notRanking = 0;
+    baseRankings.forEach((r) => {
+      if (r.currentPosition === null) notRanking++;
+      else if (r.currentPosition <= 3) top3++;
+      else if (r.currentPosition <= 10) pos4_10++;
+      else if (r.currentPosition <= 20) pos11_20++;
+      else if (r.currentPosition <= 50) pos21_50++;
+      else if (r.currentPosition <= 100) pos51_100++;
+      else notRanking++;
+    });
+    return [
+      { id: 'top-3', label: 'Top 3', count: top3, rangeLabel: 'Pos 1–3', colorClass: 'text-blue-700 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-950/60 dark:border-blue-900', barColor: '#2563eb' },
+      { id: '4-10', label: '4–10', count: pos4_10, rangeLabel: 'Pos 4–10', colorClass: 'text-indigo-700 bg-indigo-50 border-indigo-200 dark:text-indigo-300 dark:bg-indigo-950/60 dark:border-indigo-900', barColor: '#4f46e5' },
+      { id: '11-20', label: '11–20', count: pos11_20, rangeLabel: 'Pos 11–20', colorClass: 'text-purple-700 bg-purple-50 border-purple-200 dark:text-purple-300 dark:bg-purple-950/60 dark:border-purple-900', barColor: '#7c3aed' },
+      { id: '21-50', label: '21–50', count: pos21_50, rangeLabel: 'Pos 21–50', colorClass: 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/60 dark:border-amber-900', barColor: '#d97706' },
+      { id: '51-100', label: '51–100', count: pos51_100, rangeLabel: 'Pos 51–100', colorClass: 'text-orange-700 bg-orange-50 border-orange-200 dark:text-orange-300 dark:bg-orange-950/60 dark:border-orange-900', barColor: '#ea580c' },
+      { id: 'not-ranking', label: 'Not Ranking', count: notRanking, rangeLabel: '> 100', colorClass: 'text-slate-600 bg-slate-100 border-slate-200 dark:text-slate-400 dark:bg-slate-800 dark:border-slate-700', barColor: '#64748b' },
+    ];
+  }, [baseRankings, initialDistribution]);
 
   // Filtered & Sorted records
   const filteredAndSortedRankings = React.useMemo(() => {
     if (simulationState === 'empty') return [];
 
-    let result = [...MOCK_RANKINGS];
+    let result = [...baseRankings];
 
     // 1. Search filter (keyword, rankingUrl, cluster)
     if (filters.search.trim()) {
@@ -388,14 +440,14 @@ export function RankingsPageContent() {
             Retry Loading
           </Button>
         </div>
-      ) : simulationState === 'empty' ? (
+      ) : simulationState === 'empty' || baseRankings.length === 0 ? (
         /* ZERO-DATA EMPTY STATE */
         <RankingsEmptyState onRefreshClick={() => setRefreshDialogOpen(true)} />
       ) : (
         <>
           {/* SECTION 2: KPI SUMMARY TILES */}
           <RankingsKpis
-            kpis={WEXLEY_RANKINGS_KPIS}
+            kpis={calculatedKpis}
             activeFilter={kpiFilter}
             onFilterChange={handleKpiFilterChange}
             isLoading={simulationState === 'loading'}
@@ -403,7 +455,7 @@ export function RankingsPageContent() {
 
           {/* SECTION 3: RANKING DISTRIBUTION */}
           <RankingDistribution
-            distribution={WEXLEY_RANKING_DISTRIBUTION}
+            distribution={calculatedDistribution}
             activeBucket={distributionFilter}
             onSelectBucket={handleDistributionFilterChange}
           />

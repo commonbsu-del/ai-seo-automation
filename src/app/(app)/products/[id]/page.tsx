@@ -7,19 +7,27 @@ interface ProductPageProps {
   params: Promise<{ id: string }>;
 }
 
+import { getCurrentClient } from '@/lib/auth/client-access';
+import { getClientProductDetail } from '@/lib/data/products';
+
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { id } = await params;
-  const product = MOCK_PRODUCTS.find(p => p.id === id || p.url.endsWith(id));
-  const title = product ? `${product.title} — Product SEO | BrandSure` : 'Product Detail — SEO | BrandSure';
+  const activeClient = await getCurrentClient();
+  const product = activeClient ? await getClientProductDetail(activeClient.id, id) : null;
+  const fallback = MOCK_PRODUCTS.find(p => p.id === id || p.url.endsWith(id));
+  const activeProduct = product || fallback;
+  const title = activeProduct ? `${activeProduct.title} — Product SEO | BrandSure` : 'Product Detail — SEO | BrandSure';
 
   return {
     title,
-    description: `Product SEO health, keywords, images and internal link audit for ${product?.title || 'product'}.`,
+    description: `Product SEO health, keywords, images and internal link audit for ${activeProduct?.title || 'product'}.`,
   };
 }
 
 export default async function ProductDetailPage({ params }: ProductPageProps) {
   const { id } = await params;
+  const activeClient = await getCurrentClient();
+  const initialProduct = activeClient ? await getClientProductDetail(activeClient.id, id) : null;
 
   return (
     <Suspense
@@ -36,7 +44,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
         </div>
       }
     >
-      <ProductDetailPageContent productId={id} />
+      <ProductDetailPageContent productId={id} initialProduct={initialProduct} />
     </Suspense>
   );
 }

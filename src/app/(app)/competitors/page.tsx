@@ -7,7 +7,15 @@ export const metadata: Metadata = {
   description: 'Monitor competitor rankings, keyword gaps and website changes for your client workspaces.',
 };
 
-export default function CompetitorsPage() {
+import { getCurrentClient } from '@/lib/auth/client-access';
+import { getClientCompetitors } from '@/lib/data/competitors';
+
+export default async function CompetitorsPage() {
+  const activeClient = await getCurrentClient();
+  const { data: initialCompetitors } = activeClient
+    ? await getClientCompetitors(activeClient.id, { pageSize: 100 })
+    : { data: [] };
+
   return (
     <Suspense
       fallback={
@@ -23,7 +31,7 @@ export default function CompetitorsPage() {
         </div>
       }
     >
-      <CompetitorsPageContent />
+      <CompetitorsPageContent initialCompetitors={initialCompetitors} />
     </Suspense>
   );
 }
