@@ -47,6 +47,13 @@ export function DashboardContent({ initialData }: DashboardContentProps = {}) {
   const activeClientName = activeClient?.name || dashboardData?.clientName || "Workspace";
   const activeClientSlug = activeClient?.slug || "wexley";
 
+  // Synchronize when server updates initialData (e.g. after router.refresh on client switch)
+  React.useEffect(() => {
+    if (initialData) {
+      setDashboardData(initialData);
+    }
+  }, [initialData]);
+
   // Fetch real data whenever the active client switches and initialData does not match
   React.useEffect(() => {
     if (!activeClientId) return;

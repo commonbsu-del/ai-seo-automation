@@ -14,16 +14,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 
 export default function LoginPage() {
   const router = useRouter();
 
   // Form states
-  const [email, setEmail] = React.useState("akhil@brandsure.example");
-  const [password, setPassword] = React.useState("••••••••••••");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
-  const [rememberMe, setRememberMe] = React.useState(true);
+  const [rememberMe, setRememberMe] = React.useState(false);
 
   // Interaction & validation states
   const [emailError, setEmailError] = React.useState("");
@@ -138,25 +137,6 @@ export default function LoginPage() {
       setGeneralError(message);
       setIsGoogleLoading(false);
     }
-  };
-
-  const setDemoCredentials = (role: "agency" | "client") => {
-    setGeneralError("");
-    setEmailError("");
-    setPasswordError("");
-    if (role === "agency") {
-      setEmail("akhil@brandsure.example");
-      setPassword("agencyadmin2026");
-    } else {
-      setEmail("john@wexley.example");
-      setPassword("clientadmin2026");
-    }
-  };
-
-  const triggerWrongCredentialsDemo = () => {
-    setEmail("wrong@test.com");
-    setPassword("wrongpassword");
-    setGeneralError("Invalid credentials. The email or password entered does not match our records.");
   };
 
   return (
@@ -352,55 +332,6 @@ export default function LoginPage() {
           >
             Continue with Google
           </Button>
-
-          {/* Quick Demo Credentials Bar */}
-          <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Phase 2 UI Test Profiles
-              </span>
-              <Badge variant="neutral" className="text-[9px]">
-                Mock Only
-              </Badge>
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setDemoCredentials("agency")}
-                className="flex flex-col items-start rounded-lg border border-slate-200 bg-slate-50 p-2 text-left hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800 transition-colors"
-              >
-                <span className="font-semibold text-slate-900 dark:text-slate-100">
-                  Akhil
-                </span>
-                <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">
-                  Agency Admin
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setDemoCredentials("client")}
-                className="flex flex-col items-start rounded-lg border border-slate-200 bg-slate-50 p-2 text-left hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800 transition-colors"
-              >
-                <span className="font-semibold text-slate-900 dark:text-slate-100">
-                  John
-                </span>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-                  Client Admin (Wexley)
-                </span>
-              </button>
-            </div>
-
-            <div className="mt-2 text-center">
-              <button
-                type="button"
-                onClick={triggerWrongCredentialsDemo}
-                className="text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 underline"
-              >
-                Test Wrong Credentials Error State
-              </button>
-            </div>
-          </div>
         </div>
 
         {/* Security & Multi-Client Notice */}

@@ -97,19 +97,166 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ data, kpis, 
   const [selectedMetric, setSelectedMetric] = React.useState<MetricTab>("clicks");
   const [selectedRange, setSelectedRange] = React.useState<TimeRange>("30 Days");
   const [isCustomDateOpen, setIsCustomDateOpen] = React.useState(false);
-  const [customStartDate, setCustomStartDate] = React.useState("2026-05-01");
-  const [customEndDate, setCustomEndDate] = React.useState("2026-05-31");
+  const [customStartDate, setCustomStartDate] = React.useState("2026-09-01");
+  const [customEndDate, setCustomEndDate] = React.useState("2026-10-10");
   const mounted = React.useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   const metricConfig = METRIC_CONFIG[selectedMetric];
 
-  // Resolve dataset
-  const activeDataset: DailyPerformancePoint[] = React.useMemo(() => {
-    if (selectedRange === "Custom" || selectedRange === "30 Days") {
-      return data["30 Days"] || [];
+  // Collect and sort all available unique daily performance data points chronologically
+  const allPoints = React.useMemo(() => {
+    const map = new Map<string, DailyPerformancePoint>();
+    const sources = [data["3 Months"] || [], data["30 Days"] || [], data["7 Days"] || []];
+    for (const list of sources) {
+      for (const pt of list) {
+        if (!map.has(pt.date)) {
+          map.set(pt.date, pt);
+        }
+      }
     }
-    return data[selectedRange] || data["30 Days"] || [];
-  }, [data, selectedRange]);
+    return Array.from(map.values()).sort((a, b) => {
+      const da = new Date(a.date).getTime();
+      const db = new Date(b.date).getTime();
+      return da - db;
+    });
+  }, [data]);
+
+  // Set initial custom date range from actual data points if available
+  React.useEffect(() => {
+    if (allPoints.length > 0) {
+      const firstPt = allPoints[0];
+      const lastPt = allPoints[allPoints.length - 1];
+      try {
+        const dStart = new Date(firstPt.date);
+        const dEnd = new Date(lastPt.date);
+        if (!isNaN(dStart.getTime())) {
+          setCustomStartDate(dStart.toISOString().split("T")[0]);
+        }
+        if (!isNaN(dEnd.getTime())) {
+          setCustomEndDate(dEnd.toISOString().split("T")[0]);
+        }
+      } catch {
+        // keep fallback dates
+      }
+    }
+  }, [allPoints]);
+
+  // Resolve active dataset based on selected range or custom date filter
+  const activeDataset: DailyPerformancePoint[] = React.useMemo(() => {
+    if (selectedRange === "7 Days") {
+      return (data["7 Days"] && data["7 Days"].length > 0) ? data["7 Days"] : allPoints.slice(-7);
+    }
+    if (selectedRange === "3 Months") {
+      return (data["3 Months"] && data["3 Months"].length > 0) ? data["3 Months"] : allPoints.slice(-90);
+    }
+    if (selectedRange === "Custom") {
+      const startMs = customStartDate ? new Date(customStartDate).getTime() : 0;
+      const endMs = customEndDate ? new Date(customEndDate).getTime() + 86400000 : Infinity;
+      const filtered = allPoints.filter((pt) => {
+        const ptMs = new Date(pt.date).getTime();
+        return ptMs >= startMs && ptMs <= endMs;
+      });
+      return filtered.length > 0 ? filtered : allPoints.slice(-30);
+    }
+    // Default: 30 Days
+    return (data["30 Days"] && data["30 Days"].length > 0) ? data["30 Days"] : allPoints.slice(-30);
+  }, [data, allPoints, selectedRange, customStartDate, customEndDate]);
+
+  // Dynamically calculate metrics for the active range so data and flow always match
+  const activeMetrics = React.useMemo(() => {
+    if (!activeDataset || activeDataset.length === 0) {
+      return {
+        clicks: { value: "0", change: "—", changeType: "neutral" as const },
+        impressions: { value: "0", change: "—", changeType: "neutral" as const },
+        users: { value: "0", change: "—", changeType: "neutral" as const },
+        position: { value: "—", change: "—", changeType: "neutral" as const },
+      };
+    }
+
+    const totalClicks = activeDataset.reduce((sum, d) => sum + (d.clicks || 0), 0);
+    const totalImpressions = activeDataset.reduce((sum, d) => sum + (d.impressions || 0), 0);
+    const totalUsers = activeDataset.reduce((sum, d) => sum + (d.users || 0), 0);
+    const posPoints = activeDataset.filter((d) => d.position > 0);
+    const avgPos =
+      posPoints.length > 0
+        ? posPoints.reduce((sum, d) => sum + d.position, 0) / posPoints.length
+        : null;
+
+    // Split dataset into previous half vs current half for trend calculation
+    const half = Math.floor(activeDataset.length / 2);
+    let clickChange = "—";
+    let clickType: "positive" | "negative" | "neutral" = "neutral";
+    let impChange = "—";
+    let impType: "positive" | "negative" | "neutral" = "neutral";
+    let userChange = "—";
+    let userType: "positive" | "negative" | "neutral" = "neutral";
+    let posChange = "—";
+    let posType: "positive" | "negative" | "neutral" = "neutral";
+
+    if (half > 0) {
+      const prevHalf = activeDataset.slice(0, half);
+      const currHalf = activeDataset.slice(half);
+
+      const pClicks = prevHalf.reduce((sum, d) => sum + (d.clicks || 0), 0);
+      const cClicks = currHalf.reduce((sum, d) => sum + (d.clicks || 0), 0);
+      if (pClicks > 0) {
+        const pct = Math.round(((cClicks - pClicks) / pClicks) * 100);
+        clickChange = `${pct > 0 ? "+" : ""}${pct}%`;
+        clickType = pct > 0 ? "positive" : pct < 0 ? "negative" : "neutral";
+      }
+
+      const pImp = prevHalf.reduce((sum, d) => sum + (d.impressions || 0), 0);
+      const cImp = currHalf.reduce((sum, d) => sum + (d.impressions || 0), 0);
+      if (pImp > 0) {
+        const pct = Math.round(((cImp - pImp) / pImp) * 100);
+        impChange = `${pct > 0 ? "+" : ""}${pct}%`;
+        impType = pct > 0 ? "positive" : pct < 0 ? "negative" : "neutral";
+      }
+
+      const pUsers = prevHalf.reduce((sum, d) => sum + (d.users || 0), 0);
+      const cUsers = currHalf.reduce((sum, d) => sum + (d.users || 0), 0);
+      if (pUsers > 0) {
+        const pct = Math.round(((cUsers - pUsers) / pUsers) * 100);
+        userChange = `${pct > 0 ? "+" : ""}${pct}%`;
+        userType = pct > 0 ? "positive" : pct < 0 ? "negative" : "neutral";
+      }
+
+      const prevPosPoints = prevHalf.filter((d) => d.position > 0);
+      const currPosPoints = currHalf.filter((d) => d.position > 0);
+      if (prevPosPoints.length > 0 && currPosPoints.length > 0) {
+        const pAvg = prevPosPoints.reduce((sum, d) => sum + d.position, 0) / prevPosPoints.length;
+        const cAvg = currPosPoints.reduce((sum, d) => sum + d.position, 0) / currPosPoints.length;
+        const diff = Number((pAvg - cAvg).toFixed(1)); // rank decrease is improvement
+        if (diff !== 0) {
+          posChange = `${diff > 0 ? "↑ " : "↓ "}${Math.abs(diff)} ${diff > 0 ? "improved" : "declined"}`;
+          posType = diff > 0 ? "positive" : "negative";
+        }
+      }
+    }
+
+    return {
+      clicks: {
+        value: totalClicks.toLocaleString(),
+        change: clickChange,
+        changeType: clickType,
+      },
+      impressions: {
+        value: totalImpressions >= 1000 ? `${(totalImpressions / 1000).toFixed(1)}k` : totalImpressions.toLocaleString(),
+        change: impChange,
+        changeType: impType,
+      },
+      users: {
+        value: totalUsers.toLocaleString(),
+        change: userChange,
+        changeType: userType,
+      },
+      position: {
+        value: avgPos !== null ? `#${avgPos.toFixed(1)}` : "—",
+        change: posChange,
+        changeType: posType,
+      },
+    };
+  }, [activeDataset]);
 
   // Compute stats for the current view
   const currentTotal = React.useMemo(() => {
@@ -180,24 +327,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ data, kpis, 
           {(["clicks", "impressions", "users", "position"] as MetricTab[]).map((tab) => {
             const config = METRIC_CONFIG[tab];
             const isActive = selectedMetric === tab;
-
-            const tabValue =
-              tab === "position"
-                ? kpis?.averagePosition?.value ?? currentTotal
-                : tab === "clicks"
-                ? kpis?.clicks?.value ?? currentTotal
-                : tab === "impressions"
-                ? kpis?.impressions?.value ?? currentTotal
-                : kpis?.users?.value ?? currentTotal;
-
-            const tabChange =
-              tab === "position"
-                ? kpis?.averagePosition?.change ?? "—"
-                : tab === "clicks"
-                ? kpis?.clicks?.change ?? "—"
-                : tab === "impressions"
-                ? kpis?.impressions?.change ?? "—"
-                : kpis?.users?.change ?? "—";
+            const tabMetric = activeMetrics[tab];
 
             return (
               <button
@@ -220,10 +350,19 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ data, kpis, 
                     isActive ? "text-blue-700 dark:text-blue-400" : "text-slate-900 dark:text-white"
                   )}
                 >
-                  {tabValue}
+                  {tabMetric.value}
                 </span>
-                <span className="text-[10px] text-slate-400 mt-1">
-                  {tabChange}
+                <span
+                  className={cn(
+                    "text-[10px] mt-1 font-medium",
+                    tabMetric.changeType === "positive"
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : tabMetric.changeType === "negative"
+                      ? "text-rose-600 dark:text-rose-400"
+                      : "text-slate-400"
+                  )}
+                >
+                  {tabMetric.change}
                 </span>
               </button>
             );
