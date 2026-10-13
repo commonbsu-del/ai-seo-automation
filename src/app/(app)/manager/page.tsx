@@ -1,12 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams } from "next/navigation";
-import {
-  INITIAL_CONVERSATIONS,
-  type ConversationHistoryItem,
-  type ManagerMessageData,
-  type RecommendedAction,
+import { useSearchParams, useRouter } from "next/navigation";
+import type {
+  ConversationHistoryItem,
+  ManagerMessageData,
+  RecommendedAction,
 } from "@/data/mock-manager";
 import { ManagerHeader } from "@/components/manager/manager-header";
 import { ManagerEmptyState } from "@/components/manager/manager-empty-state";
@@ -16,32 +15,134 @@ import { ManagerComposer } from "@/components/manager/manager-composer";
 import { HistoryDrawer } from "@/components/manager/history-drawer";
 import { CreateTaskSheet } from "@/components/manager/create-task-sheet";
 import { useToast } from "@/components/ui/toast";
+import { useActiveClient } from "@/contexts/client-context";
+import type { NormalizedManagerOutput } from "@/lib/n8n/normalize-manager";
 
 const MANAGER_CONTENT_COLUMN = "w-full max-w-[930px] mx-auto px-4 sm:px-6";
 
+function formatTime(d: Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(d);
+}
+
 function SeoManagerContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const { showToast } = useToast();
+  const { clientId, clientName } = useActiveClient();
 
-  const [conversations, setConversations] = React.useState<ConversationHistoryItem[]>(INITIAL_CONVERSATIONS);
-  const [activeConversationId, setActiveConversationId] = React.useState<string | null>(() => {
-    const paramId = searchParams.get("c");
-    if (paramId) {
-      const found = INITIAL_CONVERSATIONS.find((c) => c.id === paramId);
-      if (found) return found.id;
-    }
-    // Default to Conversation A (Keyword Opportunities) for immediate demonstration, or null for empty
-    return INITIAL_CONVERSATIONS[0]?.id || null;
-  });
-
-  const clientName = "Wexley";
+  const [conversations, setConversations] = React.useState<ConversationHistoryItem[]>([]);
+  const [activeConversationId, setActiveConversationId] = React.useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [taskSheetOpen, setTaskSheetOpen] = React.useState(false);
   const [selectedTaskAction, setSelectedTaskAction] = React.useState<RecommendedAction | null>(null);
-  const [isSimulatingAnalysis, setIsSimulatingAnalysis] = React.useState(false);
+  const [isSending, setIsSending] = React.useState(false);
 
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
   const messagesEndRef = React.useRef<HTMLDivElement>(null);
+
+  // Fetch list of conversations for current active client
+  const fetchConversations = React.useCallback(
+    async (targetClientId: string, preferredConvId?: string | null) => {
+      try {
+        const res = await fetch(`/api/seo/manager/conversations?clientId=${targetClientId}`);
+        if (!res.ok) return;
+        const json = await res.json();
+        const items: ConversationHistoryItem[] = json.data || [];
+        setConversations(items);
+
+        // Reconcile active conversation selection
+        if (preferredConvId && items.some((c) => c.id === preferredConvId)) {
+          setActiveConversationId(preferredConvId);
+        } else if (!activeConversationId && items.length > 0 && preferredConvId !== null) {
+          setActiveConversationId(items[0].id);
+        }
+      } catch {
+        // Safe fallback
+      }
+    },
+    [activeConversationId]
+  );
+
+  // 1. Client isolation & switching: reload history when clientId changes
+  React.useEffect(() => {
+    let cancelled = false;
+
+    async function initClientConversations() {
+      if (!clientId) {
+        setConversations([]);
+        setActiveConversationId(null);
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/seo/manager/conversations?clientId=${clientId}`);
+        if (!res.ok || cancelled) return;
+        const json = await res.json();
+        if (cancelled) return;
+
+        const items: ConversationHistoryItem[] = json.data || [];
+        setConversations(items);
+
+        const paramConvId = searchParams.get("c");
+        if (paramConvId && items.some((c) => c.id === paramConvId)) {
+          setActiveConversationId(paramConvId);
+        } else if (items.length > 0) {
+          setActiveConversationId(items[0].id);
+        } else {
+          setActiveConversationId(null);
+        }
+      } catch {
+        // Safe fallback
+      }
+    }
+
+    initClientConversations();
+    return () => {
+      cancelled = true;
+    };
+  }, [clientId, searchParams]);
+
+  // 2. Fetch messages for active conversation if not loaded
+  React.useEffect(() => {
+    if (!clientId || !activeConversationId) return;
+
+    let cancelled = false;
+    async function loadConversationDetail() {
+      try {
+        const res = await fetch(
+          `/api/seo/manager/conversations/${activeConversationId}?clientId=${clientId}`
+        );
+        if (!res.ok) return;
+        const json = await res.json();
+        if (cancelled) return;
+
+        if (json.data && Array.isArray(json.data.messages)) {
+          setConversations((prev) =>
+            prev.map((c) =>
+              c.id === activeConversationId
+                ? { ...c, messages: json.data.messages }
+                : c
+            )
+          );
+        }
+      } catch {
+        // Safe ignore
+      }
+    }
+
+    const current = conversations.find((c) => c.id === activeConversationId);
+    if (current && current.messages.length === 0) {
+      loadConversationDetail();
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeConversationId, clientId, conversations]);
 
   // Active conversation object
   const activeConversation = React.useMemo(() => {
@@ -59,6 +160,7 @@ function SeoManagerContent() {
   // Handle new conversation
   const handleNewConversation = () => {
     setActiveConversationId(null);
+    router.replace("/manager");
     showToast({
       title: "New conversation",
       description: "Started a fresh SEO investigation canvas.",
@@ -67,211 +169,263 @@ function SeoManagerContent() {
   };
 
   // Handle sending a message
-  const handleSendMessage = (text: string) => {
-    if (!text.trim()) return;
+  const handleSendMessage = async (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || isSending || !clientId) return;
 
-    const timestamp = new Intl.DateTimeFormat("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    }).format(new Date());
+    const timestamp = formatTime(new Date());
+    const userMsgId = `usr-${Date.now()}`;
+    const tempMgrMsgId = `mgr-${Date.now()}`;
 
     const newUserMessage: ManagerMessageData = {
-      id: `usr-${Date.now()}`,
+      id: userMsgId,
       role: "user",
-      content: text,
+      content: trimmed,
       timestamp,
     };
 
-    // If starting from empty state, create a new conversation
-    if (!activeConversationId) {
-      const newConvId = `conv-${Date.now()}`;
-      const newConvTitle = text.length > 36 ? `${text.slice(0, 36)}...` : text;
+    const tempManagerMessage: ManagerMessageData = {
+      id: tempMgrMsgId,
+      role: "manager",
+      content: `Analyzing ${clientName}'s SEO signals for "${trimmed}"...`,
+      timestamp,
+      status: "analyzing",
+    };
 
-      // Temporary placeholder manager response in analyzing state
-      const tempManagerMessage: ManagerMessageData = {
-        id: `mgr-${Date.now()}`,
-        role: "manager",
-        content: `Analyzing ${clientName}'s SEO signals for "${text}"...`,
-        timestamp,
-        status: "analyzing",
-      };
+    let convIdToUse = activeConversationId;
+    let tempConvCreated = false;
 
-      const newConv: ConversationHistoryItem = {
-        id: newConvId,
-        clientId: clientName.toLowerCase(),
+    // Optimistically update conversation state
+    if (!convIdToUse) {
+      const generatedTempConvId = crypto.randomUUID();
+      convIdToUse = generatedTempConvId;
+      tempConvCreated = true;
+
+      const newTitle = trimmed.length > 36 ? `${trimmed.slice(0, 36)}...` : trimmed;
+      const optimisticConv: ConversationHistoryItem = {
+        id: generatedTempConvId,
+        clientId,
         clientName,
-        title: newConvTitle,
+        title: newTitle,
         timestamp,
         group: "TODAY",
         messages: [newUserMessage, tempManagerMessage],
       };
 
-      setConversations((prev) => [newConv, ...prev]);
-      setActiveConversationId(newConvId);
-      setIsSimulatingAnalysis(true);
-
-      // Simulate completion after 1.4 seconds
-      setTimeout(() => {
-        setIsSimulatingAnalysis(false);
-        setConversations((prev) =>
-          prev.map((c) => {
-            if (c.id !== newConvId) return c;
-            return {
-              ...c,
-              messages: c.messages.map((m) => {
-                if (m.id !== tempManagerMessage.id) return m;
-                return {
-                  ...m,
-                  status: "completed",
-                  content: `Based on telemetric crawl signals and Google Search Console data for ${clientName}, here are the findings for "${text}":\n\n1. Target keyword intent is strongly aligned with your current collection hierarchy.\n2. Three high-impact content optimization signals have been identified.\n3. Competitor pages show slower load times and weaker technical structure on these queries.`,
-                  inlineMetrics: [
-                    { label: "Target Volume", value: "8.4K", trend: "up" },
-                    { label: "Est. Difficulty", value: "19 / 100", trend: "neutral" },
-                    { label: "Potential Rank", value: "Top 5", trend: "up" },
-                  ],
-                  recommendedAction: {
-                    id: `rec-${Date.now()}`,
-                    priority: "HIGH",
-                    title: `Optimize ${clientName} landing structure for "${text.slice(0, 30)}"`,
-                    description: `Update on-page headers, internal anchor links, and meta titles to capture unfulfilled commercial search intent.`,
-                    relatedEntity: "Organic Search Optimization",
-                    actionHref: "/keywords",
-                  },
-                  sources: [
-                    { id: "s-dyn-1", name: "SEO-11 Rank Checker", freshness: "Checked just now", type: "live" },
-                    { id: "s-dyn-2", name: "SEO-10 Data Engine", freshness: "Real-time index", type: "live" },
-                  ],
-                  followUpPrompts: [
-                    "Which competitors currently rank for this?",
-                    "Generate recommended meta description",
-                    "Check mobile page speed for this query",
-                  ],
-                  actionLinks: [
-                    { label: "View in Keywords →", href: "/keywords" },
-                    { label: "View in Rankings →", href: "/rankings" },
-                  ],
-                };
-              }),
-            };
-          })
-        );
-      }, 1400);
-
-      return;
-    }
-
-    // Otherwise append to existing conversation
-    const tempManagerMsgId = `mgr-${Date.now()}`;
-    const tempManagerMsg: ManagerMessageData = {
-      id: tempManagerMsgId,
-      role: "manager",
-      content: `Investigating ${clientName}'s SEO performance regarding "${text}"...`,
-      timestamp,
-      status: "analyzing",
-    };
-
-    setConversations((prev) =>
-      prev.map((c) => {
-        if (c.id !== activeConversationId) return c;
-        return {
-          ...c,
-          messages: [...c.messages, newUserMessage, tempManagerMsg],
-        };
-      })
-    );
-    setIsSimulatingAnalysis(true);
-
-    setTimeout(() => {
-      setIsSimulatingAnalysis(false);
+      setConversations((prev) => [optimisticConv, ...prev]);
+      setActiveConversationId(generatedTempConvId);
+    } else {
       setConversations((prev) =>
         prev.map((c) => {
-          if (c.id !== activeConversationId) return c;
+          if (c.id !== convIdToUse) return c;
           return {
             ...c,
-            messages: c.messages.map((m) => {
-              if (m.id !== tempManagerMsgId) return m;
-              return {
-                ...m,
-                status: "completed",
-                content: `Analysis complete for "${text}". The telemetry indicates strong opportunity to gain positions by reinforcing the existing canonical hierarchy and adding semantic supporting schema.`,
-                inlineMetrics: [
-                  { label: "Search Velocity", value: "+14%", trend: "up" },
-                  { label: "Confidence", value: "92%", trend: "up" },
-                ],
-                recommendedAction: {
-                  id: `rec-${Date.now()}`,
-                  priority: "MEDIUM",
-                  title: `Execute semantic optimization for "${text.slice(0, 24)}"`,
-                  description: "Align heading tags with current search intent and enrich JSON-LD product data.",
-                  relatedEntity: "On-Page SEO",
-                  actionHref: "/products",
-                },
-                sources: [
-                  { id: "s-flow-1", name: "SEO-11 Rank Checker", freshness: "Checked 1m ago", type: "fresh" },
-                ],
-                followUpPrompts: [
-                  "Compare with Estre's strategy",
-                  "Create SEO task for this",
-                ],
-              };
-            }),
+            messages: [...c.messages, newUserMessage, tempManagerMessage],
           };
         })
       );
-    }, 1200);
-  };
+    }
 
-  // Handle retry
-  const handleRetry = (messageId: string) => {
-    if (!activeConversationId) return;
+    setIsSending(true);
 
-    setConversations((prev) =>
-      prev.map((c) => {
-        if (c.id !== activeConversationId) return c;
-        return {
-          ...c,
-          messages: c.messages.map((m) => {
-            if (m.id !== messageId) return m;
-            return {
-              ...m,
-              status: "analyzing",
-              content: "Retrying analysis across SEO telemetry nodes...",
-            };
-          }),
+    try {
+      const res = await fetch("/api/seo/manager", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_id: clientId,
+          message: trimmed,
+          conversation_id: tempConvCreated ? undefined : convIdToUse,
+        }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+
+      if (res.ok && json.ok && json.data) {
+        const normalized: NormalizedManagerOutput = json.data;
+        const resolvedConvId = normalized.conversation_id || convIdToUse;
+
+        const resolvedManagerMessage: ManagerMessageData = {
+          id: `mgr-${Date.now()}`,
+          role: "manager",
+          content:
+            normalized.answer ||
+            (normalized.status === "no-data"
+              ? "No reliable SEO data was available for this question yet."
+              : ""),
+          timestamp: formatTime(new Date()),
+          status: normalized.status,
+          sources: normalized.sources,
+          freshnessLabel: normalized.sources?.[0]?.freshness,
+          recommendedAction:
+            normalized.recommended_action &&
+            typeof normalized.recommended_action === "object" &&
+            "title" in normalized.recommended_action &&
+            normalized.recommended_action.title
+              ? {
+                  id: normalized.recommended_action.id || `rec-${Date.now()}`,
+                  priority: normalized.recommended_action.priority || "HIGH",
+                  title: normalized.recommended_action.title,
+                  description: normalized.recommended_action.description || "",
+                  relatedEntity:
+                    normalized.recommended_action.related_entity ||
+                    "Organic Search Optimization",
+                  actionHref:
+                    normalized.recommended_action.action_href || "/products",
+                  impact: normalized.recommended_action.impact,
+                }
+              : undefined,
+          resultBlocks: normalized.result_blocks,
+          actionLinks: normalized.links,
+          errorMessage:
+            normalized.status === "failed" ? normalized.answer : undefined,
         };
-      })
-    );
 
-    setTimeout(() => {
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.id === convIdToUse) {
+              return {
+                ...c,
+                id: resolvedConvId,
+                messages: c.messages.map((m) =>
+                  m.id === tempMgrMsgId ? resolvedManagerMessage : m
+                ),
+              };
+            }
+            return c;
+          })
+        );
+
+        setActiveConversationId(resolvedConvId);
+        router.replace(`/manager?c=${resolvedConvId}`);
+        fetchConversations(clientId, resolvedConvId);
+      } else {
+        const errorMsg =
+          json?.error?.message ||
+          "The SEO Manager could not complete this request.";
+
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.id === convIdToUse) {
+              return {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.id === tempMgrMsgId
+                    ? {
+                        ...m,
+                        status: "failed",
+                        content: errorMsg,
+                        errorMessage: errorMsg,
+                      }
+                    : m
+                ),
+              };
+            }
+            return c;
+          })
+        );
+
+        showToast({
+          title: "Manager request failed",
+          description: errorMsg,
+          type: "error",
+        });
+      }
+    } catch {
+      const networkError =
+        "Network connection failed. Please check connectivity and try again.";
       setConversations((prev) =>
         prev.map((c) => {
-          if (c.id !== activeConversationId) return c;
-          return {
-            ...c,
-            messages: c.messages.map((m) => {
-              if (m.id !== messageId) return m;
-              return {
-                ...m,
-                status: "completed",
-                content: "Analysis successfully restored. Fresh telemetry from SEO-11 Rank Checker and SEO-13 Competitor Intelligence confirms stable keyword distribution with minor positional volatility.",
-              };
-            }),
-          };
+          if (c.id === convIdToUse) {
+            return {
+              ...c,
+              messages: c.messages.map((m) =>
+                m.id === tempMgrMsgId
+                  ? {
+                      ...m,
+                      status: "failed",
+                      content: networkError,
+                      errorMessage: networkError,
+                    }
+                  : m
+              ),
+            };
+          }
+          return c;
         })
       );
       showToast({
-        title: "Analysis restored",
-        description: "Fresh telemetry successfully re-evaluated.",
-        type: "success",
+        title: "Connection error",
+        description: networkError,
+        type: "error",
       });
-    }, 1100);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  // Handle retry of a failed message
+  const handleRetry = (messageId: string) => {
+    if (!activeConversation || isSending) return;
+
+    const msgs = activeConversation.messages;
+    const failedIdx = msgs.findIndex((m) => m.id === messageId);
+    if (failedIdx > 0) {
+      const userMsg = msgs[failedIdx - 1];
+      if (userMsg && userMsg.role === "user") {
+        // Remove the failed message and resend
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.id !== activeConversationId) return c;
+            return {
+              ...c,
+              messages: c.messages.filter((m) => m.id !== messageId),
+            };
+          })
+        );
+        handleSendMessage(userMsg.content);
+      }
+    }
   };
 
   // Handle task sheet open
   const handleOpenCreateTask = (action: RecommendedAction) => {
     setSelectedTaskAction(action);
     setTaskSheetOpen(true);
+  };
+
+  // Handle conversation deletion
+  const handleDeleteConversation = async (id: string) => {
+    if (!clientId) return;
+    try {
+      await fetch(`/api/seo/manager/conversations/${id}?clientId=${clientId}`, {
+        method: "DELETE",
+      });
+      setConversations((prev) => prev.filter((c) => c.id !== id));
+      if (activeConversationId === id) {
+        setActiveConversationId(null);
+        router.replace("/manager");
+      }
+    } catch {
+      // Safe ignore
+    }
+  };
+
+  // Handle conversation rename
+  const handleRenameConversation = async (id: string, newTitle: string) => {
+    if (!clientId) return;
+    try {
+      await fetch(`/api/seo/manager/conversations/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ client_id: clientId, title: newTitle }),
+      });
+      setConversations((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, title: newTitle } : c))
+      );
+    } catch {
+      // Safe ignore
+    }
   };
 
   return (
@@ -290,7 +444,7 @@ function SeoManagerContent() {
         ref={scrollContainerRef}
         className="flex-1 min-h-0 overflow-y-auto pt-2 pb-6 space-y-6 scroll-smooth"
       >
-        {!activeConversation ? (
+        {!activeConversation || activeConversation.messages.length === 0 ? (
           /* Modern Minimal Empty State */
           <div className="flex min-h-full items-center justify-center py-6">
             <div className={MANAGER_CONTENT_COLUMN}>
@@ -335,7 +489,7 @@ function SeoManagerContent() {
           <ManagerComposer
             clientName={clientName}
             onSendMessage={handleSendMessage}
-            isLoading={isSimulatingAnalysis}
+            isLoading={isSending}
             isLarge={false}
           />
         </div>
@@ -349,19 +503,11 @@ function SeoManagerContent() {
         activeConversationId={activeConversationId || ""}
         onSelectConversation={(id) => {
           setActiveConversationId(id);
+          router.replace(`/manager?c=${id}`);
           setHistoryOpen(false);
         }}
-        onDeleteConversation={(id) => {
-          setConversations((prev) => prev.filter((c) => c.id !== id));
-          if (activeConversationId === id) {
-            setActiveConversationId(null);
-          }
-        }}
-        onRenameConversation={(id, newTitle) => {
-          setConversations((prev) =>
-            prev.map((c) => (c.id === id ? { ...c, title: newTitle } : c))
-          );
-        }}
+        onDeleteConversation={handleDeleteConversation}
+        onRenameConversation={handleRenameConversation}
       />
 
       {/* Non-blocking Create Task Sheet */}
@@ -369,8 +515,9 @@ function SeoManagerContent() {
         open={taskSheetOpen}
         onClose={() => setTaskSheetOpen(false)}
         initialAction={selectedTaskAction}
+        clientId={clientId || undefined}
         onTaskCreated={() => {
-          // Task created feedback
+          // Task created feedback preserved
         }}
       />
     </div>

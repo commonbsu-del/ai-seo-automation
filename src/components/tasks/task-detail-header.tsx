@@ -1,15 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
   Sparkles,
   Play,
   CheckCircle2,
-  AlertOctagon,
   MoreHorizontal,
   Edit,
-  Clock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TaskItem, TaskStatus } from '@/data/mock-tasks';

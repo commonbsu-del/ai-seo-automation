@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { Check, Circle, Loader2, CheckCircle2, FileText, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Check, Circle, Loader2, CheckCircle2, FileText, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,30 +17,67 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { REPORT_SECTIONS, type ReportSectionKey } from '@/data/mock-reports';
+import { useActiveClient } from '@/contexts/client-context';
 
 interface GenerateReportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onGenerated: (reportTitle: string) => void;
+  onGenerated?: (reportTitle: string) => void;
+  onReportCreated?: (reportId: string) => void;
 }
 
 type ReportTypeOption = 'Weekly' | 'Monthly' | 'Custom';
 type ComparisonPeriod = 'previous-period' | 'previous-month' | 'previous-week' | 'none';
-type GeneratePhase = 'form' | 'generating' | 'success';
+type GeneratePhase = 'form' | 'generating' | 'success' | 'error';
 
 const GENERATE_STEPS = [
-  'Collecting performance data',
-  'Ranking summary',
-  'Product SEO',
-  'Competitor summary',
-  'Recommendations',
+  'Dispatched to SEO-14 Engine',
+  'Auditing Rankings & Performance',
+  'Analyzing Products & Competitors',
+  'Compiling Structured Report',
+  'Persisting Report to Database',
 ];
+
+function getMonthRange(monthStr: string): { start: string; end: string } {
+  const [yearStr, monthNumStr] = monthStr.split('-');
+  const year = parseInt(yearStr, 10);
+  const month = parseInt(monthNumStr, 10);
+  const lastDay = new Date(year, month, 0).getDate();
+  return {
+    start: `${monthStr}-01`,
+    end: `${monthStr}-${String(lastDay).padStart(2, '0')}`,
+  };
+}
+
+function getWeekRange(weekStr: string): { start: string; end: string } {
+  const [yearStr, wNumStr] = weekStr.split('-W');
+  const year = parseInt(yearStr, 10);
+  const week = parseInt(wNumStr, 10);
+  const simple = new Date(year, 0, 1 + (week - 1) * 7);
+  const dayOfWeek = simple.getDay();
+  const isoMonday = new Date(simple);
+  if (dayOfWeek <= 4) {
+    isoMonday.setDate(simple.getDate() - simple.getDay() + 1);
+  } else {
+    isoMonday.setDate(simple.getDate() + 8 - simple.getDay());
+  }
+  const isoSunday = new Date(isoMonday);
+  isoSunday.setDate(isoMonday.getDate() + 6);
+  return {
+    start: isoMonday.toISOString().split('T')[0],
+    end: isoSunday.toISOString().split('T')[0],
+  };
+}
 
 export function GenerateReportDialog({
   open,
   onOpenChange,
   onGenerated,
+  onReportCreated,
 }: GenerateReportDialogProps) {
+  const router = useRouter();
+  const { activeClient } = useActiveClient();
+
   const [phase, setPhase] = React.useState<GeneratePhase>('form');
   const [reportType, setReportType] = React.useState<ReportTypeOption>('Monthly');
   const [reportName, setReportName] = React.useState('September 2026 SEO Report');
@@ -54,7 +92,10 @@ export function GenerateReportDialog({
   const [includeLogo, setIncludeLogo] = React.useState(true);
   const [includeFooter, setIncludeFooter] = React.useState(true);
   const [currentStep, setCurrentStep] = React.useState(0);
-  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [createdReportId, setCreatedReportId] = React.useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const stepTimerRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Auto-fill report name when type changes
   React.useEffect(() => {
@@ -65,15 +106,16 @@ export function GenerateReportDialog({
     } else if (reportType === 'Weekly') {
       const weekNum = selectedWeek.split('-W')[1];
       setReportName(`Week ${weekNum} SEO Report`);
+    } else {
+      setReportName(`SEO Report (${customStart} to ${customEnd})`);
     }
-  }, [reportType, selectedMonth, selectedWeek]);
+  }, [reportType, selectedMonth, selectedWeek, customStart, customEnd]);
 
   const handleSelectAll = () => {
     setSelectedSections(new Set(REPORT_SECTIONS));
   };
 
   const handleClearAll = () => {
-    // Keep at least one
     setSelectedSections(new Set(['Executive Summary']));
   };
 
@@ -89,34 +131,100 @@ export function GenerateReportDialog({
     });
   };
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
+    if (isSubmitting || !activeClient?.id) return;
+
+    // Validate period
+    let period_start = '';
+    let period_end = '';
+    if (reportType === 'Monthly') {
+      const range = getMonthRange(selectedMonth);
+      period_start = range.start;
+      period_end = range.end;
+    } else if (reportType === 'Weekly') {
+      const range = getWeekRange(selectedWeek);
+      period_start = range.start;
+      period_end = range.end;
+    } else {
+      if (customStart > customEnd) {
+        setErrorMessage('Start date cannot be after end date.');
+        return;
+      }
+      period_start = customStart;
+      period_end = customEnd;
+    }
+
+    setIsSubmitting(true);
     setPhase('generating');
     setCurrentStep(0);
+    setErrorMessage(null);
 
-    // Simulate generation steps
+    // Progress visualizer while server request executes
     let step = 0;
-    const advanceStep = () => {
+    stepTimerRef.current = setInterval(() => {
       step++;
-      if (step < GENERATE_STEPS.length) {
+      if (step < GENERATE_STEPS.length - 1) {
         setCurrentStep(step);
-        timerRef.current = setTimeout(advanceStep, 800 + Math.random() * 600);
-      } else {
-        setPhase('success');
       }
-    };
-    timerRef.current = setTimeout(advanceStep, 1000);
+    }, 1500);
+
+    try {
+      const res = await fetch('/api/seo/reports/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: activeClient.id,
+          report_type: reportType.toLowerCase(),
+          period_start,
+          period_end,
+          report_action: 'generate_report',
+        }),
+      });
+
+      if (stepTimerRef.current) clearInterval(stepTimerRef.current);
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson?.error?.message || 'Failed to generate report from SEO-14 Engine.');
+      }
+
+      const resJson = await res.json();
+      const resolvedId = resJson?.data?.report_id || resJson?.data?.id || null;
+
+      setCurrentStep(GENERATE_STEPS.length - 1);
+      setCreatedReportId(resolvedId);
+      setPhase('success');
+
+      if (resolvedId && onReportCreated) {
+        onReportCreated(resolvedId);
+      }
+    } catch (err: unknown) {
+      if (stepTimerRef.current) clearInterval(stepTimerRef.current);
+      const msg = err instanceof Error ? err.message : 'Report generation encountered an error.';
+      setErrorMessage(msg);
+      setPhase('error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleClose = () => {
-    if (timerRef.current) clearTimeout(timerRef.current);
+    if (stepTimerRef.current) clearInterval(stepTimerRef.current);
     setPhase('form');
     setCurrentStep(0);
+    setErrorMessage(null);
+    setIsSubmitting(false);
     onOpenChange(false);
   };
 
   const handleViewReport = () => {
-    onGenerated(reportName);
-    handleClose();
+    if (createdReportId) {
+      handleClose();
+      router.push(`/reports/${createdReportId}`);
+    } else {
+      if (onGenerated) onGenerated(reportName);
+      handleClose();
+    }
   };
 
   return (
@@ -130,9 +238,16 @@ export function GenerateReportDialog({
             <DialogHeader>
               <DialogTitle>Generate SEO Report</DialogTitle>
               <DialogDescription>
-                Configure and generate a new performance report.
+                Configure parameters to trigger the SEO-14 Reporting specialist workflow.
               </DialogDescription>
             </DialogHeader>
+
+            {errorMessage && (
+              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300 flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
 
             <div className="space-y-5 py-2">
               {/* Report Type */}
@@ -182,7 +297,7 @@ export function GenerateReportDialog({
                         type="date"
                         value={customStart}
                         onChange={(e) => setCustomStart(e.target.value)}
-                        className="mt-1 font-mono text-xs"
+                        className="font-mono text-xs mt-1"
                       />
                     </div>
                     <div>
@@ -191,7 +306,7 @@ export function GenerateReportDialog({
                         type="date"
                         value={customEnd}
                         onChange={(e) => setCustomEnd(e.target.value)}
-                        className="mt-1 font-mono text-xs"
+                        className="font-mono text-xs mt-1"
                       />
                     </div>
                   </div>
@@ -201,7 +316,7 @@ export function GenerateReportDialog({
               {/* Report Name */}
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Report Name
+                  Report Title
                 </label>
                 <Input
                   value={reportName}
@@ -215,7 +330,7 @@ export function GenerateReportDialog({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Sections ({selectedSections.size}/{REPORT_SECTIONS.length})
+                    Included Audit Sections ({selectedSections.size}/{REPORT_SECTIONS.length})
                   </label>
                   <div className="flex gap-2">
                     <button
@@ -272,16 +387,16 @@ export function GenerateReportDialog({
               {/* Branding */}
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Branding
+                  Export Settings
                 </label>
                 <div className="flex items-center gap-4">
                   <Checkbox
-                    label="Include Wexley logo"
+                    label={`Include ${activeClient?.name || 'Client'} Branding`}
                     checked={includeLogo}
                     onChange={() => setIncludeLogo(!includeLogo)}
                   />
                   <Checkbox
-                    label="Include BrandSure footer"
+                    label="Include BrandSure Summary Header"
                     checked={includeFooter}
                     onChange={() => setIncludeFooter(!includeFooter)}
                   />
@@ -290,7 +405,7 @@ export function GenerateReportDialog({
             </div>
 
             <DialogFooter>
-              <Button variant="outline" size="sm" onClick={handleClose}>
+              <Button variant="outline" size="sm" onClick={handleClose} disabled={isSubmitting}>
                 Cancel
               </Button>
               <Button
@@ -298,8 +413,9 @@ export function GenerateReportDialog({
                 size="sm"
                 leftIcon={<FileText className="h-3.5 w-3.5" />}
                 onClick={handleGenerate}
+                disabled={isSubmitting}
               >
-                Generate Report
+                {isSubmitting ? 'Starting Generation...' : 'Generate Report'}
               </Button>
             </DialogFooter>
           </>
@@ -310,7 +426,7 @@ export function GenerateReportDialog({
             <Loader2 className="mx-auto h-8 w-8 text-blue-600 animate-spin" />
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                Generating SEO Report
+                Generating SEO Report via SEO-14 Engine
               </p>
               <p className="text-xs text-slate-500 mt-1">{reportName}</p>
             </div>
@@ -346,13 +462,13 @@ export function GenerateReportDialog({
             <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-500" />
             <div>
               <p className="text-sm font-bold text-slate-900 dark:text-white">
-                Report ready
+                Report Ready
               </p>
               <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                 {reportName}
               </p>
               <p className="text-xs text-slate-400 mt-0.5">
-                Generated successfully.
+                Successfully persisted in database.
               </p>
             </div>
             <div className="flex items-center justify-center gap-2 pt-2">
@@ -361,6 +477,31 @@ export function GenerateReportDialog({
               </Button>
               <Button variant="primary" size="sm" onClick={handleViewReport}>
                 View Report
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {phase === 'error' && (
+          <div className="py-6 text-center space-y-4">
+            <AlertCircle className="mx-auto h-10 w-10 text-rose-500" />
+            <div>
+              <p className="text-sm font-bold text-slate-900 dark:text-white">
+                Report Generation Failed
+              </p>
+              <p className="text-xs text-rose-500/90 dark:text-rose-400 mt-1 max-w-sm mx-auto">
+                {errorMessage || 'The SEO-14 specialist workflow encountered an unexpected issue.'}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Your existing historical reports remain intact and safe.
+              </p>
+            </div>
+            <div className="flex items-center justify-center gap-2 pt-2">
+              <Button variant="outline" size="sm" onClick={handleClose}>
+                Close
+              </Button>
+              <Button variant="primary" size="sm" onClick={() => setPhase('form')}>
+                Try Again
               </Button>
             </div>
           </div>

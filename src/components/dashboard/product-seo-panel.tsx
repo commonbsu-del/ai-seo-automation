@@ -53,9 +53,9 @@ export const ProductSeoPanel: React.FC<ProductSeoPanelProps> = ({
     );
   }
 
-  const healthyPct = Math.round((data.healthy / data.totalProducts) * 100);
-  const attentionPct = Math.round((data.needsAttention / data.totalProducts) * 100);
-  const criticalPct = Math.round((data.critical / data.totalProducts) * 100);
+  const healthyPct = data.totalProducts > 0 ? Math.round((data.healthy / data.totalProducts) * 100) : 0;
+  const attentionPct = data.totalProducts > 0 ? Math.round((data.needsAttention / data.totalProducts) * 100) : 0;
+  const criticalPct = data.totalProducts > 0 ? Math.round((data.critical / data.totalProducts) * 100) : 0;
 
   return (
     <Card className={cn("w-full flex flex-col justify-between", className)}>
@@ -70,7 +70,7 @@ export const ProductSeoPanel: React.FC<ProductSeoPanelProps> = ({
             </span>
           </div>
           <CardDescription className="text-xs text-slate-500 mt-0.5">
-            E-commerce catalog health, image ALT tags, and schema validation.
+            E-commerce catalog SEO metadata completeness and optimization queue.
           </CardDescription>
         </div>
 
@@ -82,15 +82,15 @@ export const ProductSeoPanel: React.FC<ProductSeoPanelProps> = ({
       </CardHeader>
 
       <CardContent className="pt-4 space-y-4">
-        {/* Compact Health Ratio Bar */}
+        {/* Compact Metadata Ratio Bar */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="text-[11px] font-semibold text-slate-500 uppercase">
-              Catalog Health Breakdown
+              Catalog Metadata Breakdown
             </span>
             <div className="flex items-center gap-3 font-mono text-[11px]">
-              <span className="text-emerald-600 font-medium">Healthy: {healthyPct}%</span>
-              <span className="text-amber-600 font-medium">Attention: {attentionPct}%</span>
+              <span className="text-emerald-600 font-medium">Metadata Complete: {healthyPct}%</span>
+              <span className="text-amber-600 font-medium">Needs Metadata: {attentionPct}%</span>
               <span className="text-red-600 font-medium">Critical: {criticalPct}%</span>
             </div>
           </div>
@@ -99,17 +99,17 @@ export const ProductSeoPanel: React.FC<ProductSeoPanelProps> = ({
             <div
               className="bg-emerald-500 transition-all"
               style={{ width: `${healthyPct}%` }}
-              title={`Healthy: ${data.healthy}`}
+              title={`Metadata Complete: ${data.healthy}`}
             />
             <div
               className="bg-amber-500 transition-all"
               style={{ width: `${attentionPct}%` }}
-              title={`Needs Attention: ${data.needsAttention}`}
+              title={`Needs Metadata: ${data.needsAttention}`}
             />
             <div
               className="bg-red-500 transition-all"
               style={{ width: `${criticalPct}%` }}
-              title={`Critical: ${data.critical}`}
+              title={`Missing Title & Description: ${data.critical}`}
             />
           </div>
         </div>
@@ -117,7 +117,7 @@ export const ProductSeoPanel: React.FC<ProductSeoPanelProps> = ({
         {/* Urgent Products List */}
         <div className="space-y-2 pt-1">
           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-            Urgent Action Products
+            Urgent Metadata Actions
           </span>
 
           <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-lg border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 overflow-hidden">

@@ -1,11 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
-import { MOCK_CLIENT_WORKSPACES } from '@/data/mock-clients';
 import {
-  MOCK_REPORTS,
   formatReportDate,
   type ReportRecord,
 } from '@/data/mock-reports';
@@ -14,6 +12,7 @@ import { ReportsSummary } from './reports-summary';
 import { ReportsToolbar, type ReportsFilterState } from './reports-toolbar';
 import { ReportsList } from './reports-list';
 import { GenerateReportDialog } from './generate-report-dialog';
+import { useActiveClient } from '@/contexts/client-context';
 
 const INITIAL_FILTERS: ReportsFilterState = {
   search: '',
@@ -23,36 +22,56 @@ const INITIAL_FILTERS: ReportsFilterState = {
   generatedBy: 'all',
 };
 
-import { useActiveClient } from '@/contexts/client-context';
-
 export function ReportsPageContent({ initialReports }: { initialReports?: ReportRecord[] }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { showToast } = useToast();
   const { activeClient } = useActiveClient();
 
-  // Client context
   const clientName = activeClient?.name || 'Wexley';
-  const clientId = activeClient?.id || 'wexley';
-  const clientSlug = activeClient?.slug || 'wexley';
 
   // State from real stored Supabase reports
   const [reports, setReports] = React.useState<ReportRecord[]>(() =>
-    initialReports !== undefined ? initialReports : MOCK_REPORTS.filter((r) => r.clientId === clientSlug.toLowerCase() || r.clientId === clientId.toLowerCase())
+    initialReports !== undefined ? initialReports : []
   );
-
-  React.useEffect(() => {
-    if (initialReports !== undefined) {
-      setReports(initialReports);
-    } else {
-      setReports(
-        MOCK_REPORTS.filter((r) => r.clientId === clientSlug.toLowerCase() || r.clientId === clientId.toLowerCase())
-      );
-    }
-  }, [initialReports, clientSlug, clientId]);
+  const [isLoading, setIsLoading] = React.useState(false);
   const [filters, setFilters] = React.useState<ReportsFilterState>(INITIAL_FILTERS);
   const [sortBy, setSortBy] = React.useState('newest');
   const [generateOpen, setGenerateOpen] = React.useState(false);
+
+  // Fetch client reports from Supabase API (0 n8n calls)
+  const fetchReports = React.useCallback(
+    async (targetClientId?: string) => {
+      const cid = targetClientId || activeClient?.id;
+      if (!cid) return;
+
+      setIsLoading(true);
+      try {
+        const res = await fetch(`/api/seo/reports?clientId=${encodeURIComponent(cid)}&pageSize=100`);
+        if (!res.ok) throw new Error('Failed to load reports from database.');
+        const json = await res.json();
+        if (json?.ok && Array.isArray(json.data)) {
+          setReports(json.data);
+        }
+      } catch (err) {
+        console.error('Failed to load reports:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [activeClient?.id]
+  );
+
+  // Client switching: clear old reports state and reload new client data
+  const lastClientIdRef = React.useRef<string | null>(activeClient?.id || null);
+  React.useEffect(() => {
+    if (activeClient?.id && lastClientIdRef.current && lastClientIdRef.current !== activeClient.id) {
+      lastClientIdRef.current = activeClient.id;
+      setReports([]);
+      fetchReports(activeClient.id);
+    } else if (activeClient?.id) {
+      lastClientIdRef.current = activeClient.id;
+    }
+  }, [activeClient?.id, fetchReports]);
 
   // Derived values
   const generatedByOptions = React.useMemo(() => {
@@ -61,7 +80,7 @@ export function ReportsPageContent({ initialReports }: { initialReports?: Report
   }, [reports]);
 
   const latestReport = React.useMemo(() => {
-    const ready = reports.filter((r) => r.status === 'Ready');
+    const ready = reports.filter((r) => r.status === 'Ready' || r.status === 'Partial');
     if (ready.length === 0) return 'None';
     const sorted = [...ready].sort(
       (a, b) => new Date(b.generatedAt).getTime() - new Date(a.generatedAt).getTime()
@@ -81,6 +100,7 @@ export function ReportsPageContent({ initialReports }: { initialReports?: Report
   const statusCounts = React.useMemo(() => {
     return {
       ready: reports.filter((r) => r.status === 'Ready').length,
+      partial: reports.filter((r) => r.status === 'Partial').length,
       generating: reports.filter((r) => r.status === 'Generating').length,
       failed: reports.filter((r) => r.status === 'Failed').length,
       archived: reports.filter((r) => r.status === 'Archived').length,
@@ -130,33 +150,16 @@ export function ReportsPageContent({ initialReports }: { initialReports?: Report
   }, [reports, filters, sortBy]);
 
   // Actions
-  const handleRetry = (id: string) => {
-    setReports((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: 'Generating' as const } : r))
-    );
-    showToast({ title: 'Retrying Report', description: 'Report generation has been requeued.', type: 'info' });
-    setTimeout(() => {
-      setReports((prev) =>
-        prev.map((r) =>
-          r.id === id ? { ...r, status: 'Ready' as const, sectionCount: 6 } : r
-        )
-      );
-      showToast({ title: 'Report Ready', description: 'Report generated successfully.', type: 'success' });
-    }, 2500);
+  const handleRetry = (_id: string) => {
+    setGenerateOpen(true);
   };
 
-  const handleDuplicate = (id: string) => {
-    const original = reports.find((r) => r.id === id);
-    if (!original) return;
-    const duplicated: ReportRecord = {
-      ...original,
-      id: `${original.id}-copy-${Date.now()}`,
-      title: `${original.title} (Copy)`,
-      generatedAt: new Date().toISOString(),
-      status: 'Ready',
-    };
-    setReports((prev) => [duplicated, ...prev]);
-    showToast({ title: 'Report Duplicated', description: `"${original.title}" has been duplicated.`, type: 'success' });
+  const handleDuplicate = (_id: string) => {
+    showToast({
+      title: 'Duplicate Report',
+      description: 'To duplicate, generate a new report with custom dates.',
+      type: 'info',
+    });
   };
 
   const handleArchive = (id: string) => {
@@ -168,7 +171,7 @@ export function ReportsPageContent({ initialReports }: { initialReports?: Report
 
   const handleDelete = (id: string) => {
     setReports((prev) => prev.filter((r) => r.id !== id));
-    showToast({ title: 'Report Deleted', type: 'info' });
+    showToast({ title: 'Report Removed from View', type: 'info' });
   };
 
   const handleDownloadPdf = () => {
@@ -191,13 +194,14 @@ export function ReportsPageContent({ initialReports }: { initialReports?: Report
     router.push(`/reports/${id}`);
   };
 
-  const handleGenerated = (title: string) => {
+  const handleReportCreated = (newReportId: string) => {
     showToast({
       title: 'Report Generated',
-      description: `"${title}" is ready to view.`,
+      description: 'SEO-14 report has been successfully persisted.',
       type: 'success',
     });
-    router.push('/reports/september-2026');
+    fetchReports(activeClient?.id);
+    router.push(`/reports/${newReportId}`);
   };
 
   return (
@@ -218,6 +222,7 @@ export function ReportsPageContent({ initialReports }: { initialReports?: Report
           weekly={summary.weekly}
           custom={summary.custom}
           ready={statusCounts.ready}
+          partial={statusCounts.partial}
           generating={statusCounts.generating}
           failed={statusCounts.failed}
           archived={statusCounts.archived}
@@ -238,23 +243,29 @@ export function ReportsPageContent({ initialReports }: { initialReports?: Report
 
       {/* ── 4. Report Table Starts Immediately (14px gap) ───── */}
       <div className="mt-3.5">
-        <ReportsList
-          reports={filteredReports}
-          onGenerate={() => setGenerateOpen(true)}
-          onRetry={handleRetry}
-          onDuplicate={handleDuplicate}
-          onArchive={handleArchive}
-          onDelete={handleDelete}
-          onDownloadPdf={handleDownloadPdf}
-          onPrint={handlePrint}
-        />
+        {isLoading ? (
+          <div className="rounded-lg border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/40 p-12 text-center text-slate-500 text-sm">
+            Loading reports from Supabase...
+          </div>
+        ) : (
+          <ReportsList
+            reports={filteredReports}
+            onGenerate={() => setGenerateOpen(true)}
+            onRetry={handleRetry}
+            onDuplicate={handleDuplicate}
+            onArchive={handleArchive}
+            onDelete={handleDelete}
+            onDownloadPdf={handleDownloadPdf}
+            onPrint={handlePrint}
+          />
+        )}
       </div>
 
       {/* ── Generate Report Dialog Modal ────────────────────── */}
       <GenerateReportDialog
         open={generateOpen}
         onOpenChange={setGenerateOpen}
-        onGenerated={handleGenerated}
+        onReportCreated={handleReportCreated}
       />
     </div>
   );

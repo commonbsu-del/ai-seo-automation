@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────────
 
 export type ReportType = 'Monthly' | 'Weekly' | 'Custom';
-export type ReportStatus = 'Ready' | 'Generating' | 'Failed' | 'Archived';
+export type ReportStatus = 'Ready' | 'Generating' | 'Failed' | 'Archived' | 'Partial';
 
 export interface ReportRecord {
   id: string;

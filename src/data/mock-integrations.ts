@@ -17,6 +17,7 @@ export interface ClientDataSource {
   statusMessage?: string;
   account?: string;
   property?: string;
+  propertyType?: "domain" | "url_prefix" | string;
   propertyId?: string;
   storeDomain?: string;
   productsCount?: number;
@@ -75,7 +76,8 @@ export const MOCK_CLIENT_DATA_SOURCES: Record<string, ClientDataSource[]> = {
       subtitle: "Search performance, queries and page visibility.",
       status: "Connected",
       account: "marketing@wexley.example",
-      property: "sc-domain:wexley.in",
+      property: "https://wexley.in/",
+      propertyType: "url_prefix",
       lastSync: "20 minutes ago",
       lastSuccessfulSync: "Today 10:30 AM",
       connectedAt: "12 Sep 2026",

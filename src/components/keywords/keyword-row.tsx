@@ -240,7 +240,11 @@ export function KeywordRow({
           {keyword.rankingUrl ? (
             <Tooltip content={keyword.rankingUrl}>
               <a
-                href={`https://wexley.in${keyword.rankingUrl}`}
+                href={
+                  keyword.rankingUrl.startsWith("http")
+                    ? keyword.rankingUrl
+                    : `https://wexley.in${keyword.rankingUrl.startsWith("/") ? "" : "/"}${keyword.rankingUrl}`
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}

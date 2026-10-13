@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -16,7 +16,6 @@ import {
 import { Button } from '@/components/ui/button';
 import {
   ApprovalItem,
-  ApprovalStatus,
 } from '@/data/mock-approvals';
 
 export interface ApprovalReviewWorkspaceProps {
@@ -47,24 +46,24 @@ export function ApprovalReviewWorkspace({
   onSaveEdit,
   isOverlay = true,
 }: ApprovalReviewWorkspaceProps) {
+  const [prevApprovalId, setPrevApprovalId] = useState<string | null>(approval?.id || null);
   const [isEditing, setIsEditing] = useState(false);
-  const [editedValue, setEditedValue] = useState('');
-  const [reviewerNote, setReviewerNote] = useState('');
+  const [editedValue, setEditedValue] = useState(approval?.editedValue || approval?.recommendedValue || '');
+  const [reviewerNote, setReviewerNote] = useState(approval?.editedNote || '');
   const [isRejectOpen, setIsRejectOpen] = useState(false);
   const [selectedRejectReason, setSelectedRejectReason] = useState(REJECT_REASONS[0]);
   const [rejectFeedbackNote, setRejectFeedbackNote] = useState('');
   const [showApproveConfirm, setShowApproveConfirm] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    if (approval) {
-      setEditedValue(approval.editedValue || approval.recommendedValue);
-      setReviewerNote(approval.editedNote || '');
-      setIsEditing(false);
-      setIsRejectOpen(false);
-      setShowApproveConfirm(false);
-    }
-  }, [approval]);
+  if (approval && approval.id !== prevApprovalId) {
+    setPrevApprovalId(approval.id);
+    setEditedValue(approval.editedValue || approval.recommendedValue || '');
+    setReviewerNote(approval.editedNote || '');
+    setIsEditing(false);
+    setIsRejectOpen(false);
+    setShowApproveConfirm(false);
+  }
 
   if (!isOpen || !approval) return null;
 

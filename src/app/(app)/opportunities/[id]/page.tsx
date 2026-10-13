@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, AlertCircle } from 'lucide-react';
+import { getCurrentClient } from '@/lib/auth/client-access';
+import { getOpportunityDetail } from '@/lib/data/opportunities';
 import { getOpportunityDetailById } from '@/data/mock-opportunities';
 import { OpportunityDetailPage } from '@/components/opportunities/opportunity-detail-page';
 
@@ -11,7 +13,8 @@ interface OpportunityPageProps {
 
 export async function generateMetadata({ params }: OpportunityPageProps): Promise<Metadata> {
   const { id } = await params;
-  const detail = getOpportunityDetailById(id);
+  const activeClient = await getCurrentClient();
+  const detail = activeClient ? await getOpportunityDetail(activeClient.id, id) : getOpportunityDetailById(id);
   const title = detail ? detail.opportunity.title : 'Opportunity Detail';
 
   return {
@@ -22,7 +25,8 @@ export async function generateMetadata({ params }: OpportunityPageProps): Promis
 
 export default async function OpportunityDetailPageWrapper({ params }: OpportunityPageProps) {
   const { id } = await params;
-  const detailData = getOpportunityDetailById(id);
+  const activeClient = await getCurrentClient();
+  const detailData = activeClient ? await getOpportunityDetail(activeClient.id, id) : getOpportunityDetailById(id);
 
   if (!detailData) {
     return (

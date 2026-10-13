@@ -9,11 +9,14 @@ import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import type { RecommendedAction } from "@/data/mock-manager";
 
+import { useActiveClient } from "@/contexts/client-context";
+
 export interface CreateTaskSheetProps {
   open: boolean;
   onClose: () => void;
   initialAction?: RecommendedAction | null;
   onTaskCreated?: (taskTitle: string) => void;
+  clientId?: string;
 }
 
 export const CreateTaskSheet: React.FC<CreateTaskSheetProps> = ({
@@ -21,8 +24,12 @@ export const CreateTaskSheet: React.FC<CreateTaskSheetProps> = ({
   onClose,
   initialAction,
   onTaskCreated,
+  clientId: propClientId,
 }) => {
   const { showToast } = useToast();
+  const { clientId: contextClientId } = useActiveClient();
+  const activeClientId = propClientId || contextClientId;
+
   const [prevAction, setPrevAction] = React.useState(initialAction);
   const [title, setTitle] = React.useState(initialAction?.title || "");
   const [priority, setPriority] = React.useState<"HIGH" | "MEDIUM" | "LOW">(
@@ -46,12 +53,41 @@ export const CreateTaskSheet: React.FC<CreateTaskSheetProps> = ({
     setDescription(initialAction?.description || "");
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
 
+    if (!activeClientId) {
+      showToast({
+        title: "Client required",
+        description: "Please select an active client workspace before creating tasks.",
+        type: "error",
+      });
+      return;
+    }
+
     setIsSubmitting(true);
-    setTimeout(() => {
+    try {
+      const res = await fetch("/api/seo/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_id: activeClientId,
+          title: title.trim(),
+          description: description.trim() || undefined,
+          priority,
+          entity_label: relatedEntity.trim() || undefined,
+          due_date: dueDate || undefined,
+          source_agent: "SEO Manager",
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data.ok) {
+        throw new Error(data?.error?.message || "Failed to create SEO task");
+      }
+
       setIsSubmitting(false);
       onClose();
       showToast({
@@ -62,7 +98,15 @@ export const CreateTaskSheet: React.FC<CreateTaskSheetProps> = ({
       if (onTaskCreated) {
         onTaskCreated(title);
       }
-    }, 350);
+    } catch (err: unknown) {
+      setIsSubmitting(false);
+      const errMsg = err instanceof Error ? err.message : "Failed to save SEO task.";
+      showToast({
+        title: "Could not create task",
+        description: errMsg,
+        type: "error",
+      });
+    }
   };
 
   return (

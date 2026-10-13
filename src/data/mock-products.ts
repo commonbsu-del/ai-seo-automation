@@ -60,9 +60,18 @@ export interface ProductIssueItem {
 
 export interface ProductAuditHistoryItem {
   id: string;
+  executionId?: string | null;
   date: string;
-  seoHealth: number | null;
+  auditedAt?: string;
+  status?: string;
+  productId?: string;
+  mainKeyword?: string | null;
+  positionAtAudit?: number | null;
   issueCount: number;
+  findingsDetected?: number | null;
+  findingsCreated?: number | null;
+  apiCostUsd?: number | null;
+  seoHealth?: number | null;
   summary: string;
 }
 
@@ -120,6 +129,7 @@ export interface ProductDetailItem {
   issues: ProductIssueItem[];
   healthHistory: ProductHistoryPoint[];
   rankingHistory: ProductHistoryPoint[];
+  issueHistory?: ProductHistoryPoint[];
   auditHistory: ProductAuditHistoryItem[];
 }
 

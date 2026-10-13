@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import { Metadata } from 'next';
 import { CompetitorDetailPageContent } from '@/components/competitors/competitor-detail-page';
-import { MOCK_COMPETITORS } from '@/data/mock-competitors';
+import { getCurrentClient } from '@/lib/auth/client-access';
+import { getCompetitorDetail } from '@/lib/data/competitors';
 
 interface CompetitorPageProps {
   params: Promise<{ id: string }>;
@@ -9,10 +10,9 @@ interface CompetitorPageProps {
 
 export async function generateMetadata({ params }: CompetitorPageProps): Promise<Metadata> {
   const { id } = await params;
-  const competitor = MOCK_COMPETITORS.find(
-    (c) => c.id.toLowerCase() === id.toLowerCase()
-  );
-  const name = competitor ? competitor.name : id;
+  const activeClient = await getCurrentClient();
+  const detail = activeClient ? await getCompetitorDetail(activeClient.id, id) : null;
+  const name = detail ? detail.competitor.name : id;
 
   return {
     title: `${name} — Competitor Intelligence | BrandSure SEO`,
@@ -22,6 +22,8 @@ export async function generateMetadata({ params }: CompetitorPageProps): Promise
 
 export default async function CompetitorDetailPage({ params }: CompetitorPageProps) {
   const { id } = await params;
+  const activeClient = await getCurrentClient();
+  const initialData = activeClient ? await getCompetitorDetail(activeClient.id, id) : null;
 
   return (
     <Suspense
@@ -38,7 +40,7 @@ export default async function CompetitorDetailPage({ params }: CompetitorPagePro
         </div>
       }
     >
-      <CompetitorDetailPageContent id={id} />
+      <CompetitorDetailPageContent id={id} initialData={initialData} />
     </Suspense>
   );
 }

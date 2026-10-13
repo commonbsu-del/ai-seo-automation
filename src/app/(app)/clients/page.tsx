@@ -26,7 +26,8 @@ export default function ClientsPage() {
   const [viewMode, setViewMode] = React.useState<"table" | "grid">("table");
   const [search, setSearch] = React.useState("");
   const [simulatedState, setSimulatedState] = React.useState<"normal" | "empty" | "error" | "loading">("normal");
-  const [clients, setClients] = React.useState<ClientWorkspace[]>(MOCK_CLIENT_WORKSPACES);
+  const [clients, setClients] = React.useState<ClientWorkspace[]>([]);
+  const [isLoadingClients, setIsLoadingClients] = React.useState(true);
 
   React.useEffect(() => {
     let isMounted = true;
@@ -35,7 +36,12 @@ export default function ClientsPage() {
         const res = await fetch("/api/clients");
         if (res.ok) {
           const json = await res.json();
-          if (json?.data?.clients && Array.isArray(json.data.clients) && json.data.clients.length > 0 && isMounted) {
+          if (json?.data?.clients && Array.isArray(json.data.clients) && isMounted) {
+            if (json.data.clients.length === 0) {
+              setClients([]);
+              setIsLoadingClients(false);
+              return;
+            }
             // Map real accessible clients to workspace UI format
             const mapped: ClientWorkspace[] = (json.data.clients as AccessibleClient[]).map((c) => {
               const existingMock = MOCK_CLIENT_WORKSPACES.find(
@@ -80,7 +86,10 @@ export default function ClientsPage() {
           }
         }
       } catch {
-        // Fallback to initial mock list
+        // Fallback to empty list
+        if (isMounted) setClients([]);
+      } finally {
+        if (isMounted) setIsLoadingClients(false);
       }
     }
     loadClients();

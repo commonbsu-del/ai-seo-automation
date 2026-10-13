@@ -86,3 +86,18 @@ export function formatMetricNumber(val?: number | null, fallback = "—"): strin
   if (val === null || val === undefined || isNaN(val)) return fallback;
   return new Intl.NumberFormat("en-IN").format(val);
 }
+
+/**
+ * Normalizes competitor and website domains consistently across client and server
+ */
+export function normalizeDomain(domain: string): string {
+  return domain
+    .toLowerCase()
+    .trim()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .split("/")[0]
+    .split("?")[0]
+    .split("#")[0];
+}
+

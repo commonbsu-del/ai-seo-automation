@@ -341,8 +341,9 @@ export function WebsiteChangesTab({
                 <option value="all">All Evidence Types</option>
                 <option value="confirmed_new">Confirmed New</option>
                 <option value="confirmed_updated">Confirmed Updated</option>
-                <option value="sitemap_signal">Sitemap Signals</option>
+                <option value="sitemap_signal">Sitemap Modification Signal</option>
                 <option value="baseline">Baseline Inventory</option>
+                <option value="unknown">Unknown Evidence</option>
               </Select>
             </div>
 

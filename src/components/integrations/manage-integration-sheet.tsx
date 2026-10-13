@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   RotateCcw,
-  Globe,
   SlidersHorizontal,
 } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
@@ -23,7 +22,7 @@ interface ManageIntegrationSheetProps {
   clientName: string;
   onSyncNow: (source: ClientDataSource) => void;
   onDisconnectConfirm: (source: ClientDataSource) => void;
-  onChangeProperty: (source: ClientDataSource) => void;
+  onChangeProperty: (source: ClientDataSource, newProperty: string) => void;
   onReconnect: (source: ClientDataSource) => void;
   isSyncing?: boolean;
 }
@@ -41,13 +40,14 @@ export function ManageIntegrationSheet({
 }: ManageIntegrationSheetProps) {
   const [disconnectModalOpen, setDisconnectModalOpen] = React.useState(false);
   const [showPropertySelect, setShowPropertySelect] = React.useState(false);
-  const [selectedProperty, setSelectedProperty] = React.useState(source?.property || "");
+  const [propertyInput, setPropertyInput] = React.useState(source?.property || source?.storeDomain || "");
 
   React.useEffect(() => {
-    if (source?.property) {
-      setSelectedProperty(source.property);
+    if (source) {
+      setPropertyInput(source.property || source?.storeDomain || "");
+      setShowPropertySelect(false);
     }
-  }, [source]);
+  }, [source, open]);
 
   if (!source) return null;
 
@@ -59,6 +59,13 @@ export function ManageIntegrationSheet({
     setDisconnectModalOpen(false);
     onDisconnectConfirm(source);
     onClose();
+  };
+
+  const handleApplyProperty = () => {
+    if (propertyInput.trim()) {
+      onChangeProperty(source, propertyInput.trim());
+      setShowPropertySelect(false);
+    }
   };
 
   return (
@@ -109,11 +116,31 @@ export function ManageIntegrationSheet({
                 </div>
               )}
 
+              {source.provider === "gsc" && source.property && (
+                <div className="p-3.5 flex items-center justify-between text-xs">
+                  <span className="text-slate-500 dark:text-slate-400">Property Type</span>
+                  <span className="font-medium text-slate-800 dark:text-slate-200 text-xs">
+                    {source.propertyType === "url_prefix" || source.property.startsWith("http")
+                      ? "URL Prefix"
+                      : "Domain"}
+                  </span>
+                </div>
+              )}
+
               {source.storeDomain && (
                 <div className="p-3.5 flex items-center justify-between text-xs">
                   <span className="text-slate-500 dark:text-slate-400">Shopify Store</span>
                   <span className="font-mono font-medium text-slate-800 dark:text-slate-200 text-[11px]">
                     {source.storeDomain}
+                  </span>
+                </div>
+              )}
+
+              {source.propertyId && (
+                <div className="p-3.5 flex items-center justify-between text-xs">
+                  <span className="text-slate-500 dark:text-slate-400">Property ID</span>
+                  <span className="font-mono font-medium text-slate-800 dark:text-slate-200 text-[11px]">
+                    {source.propertyId}
                   </span>
                 </div>
               )}
@@ -130,45 +157,36 @@ export function ManageIntegrationSheet({
               <div className="p-3.5 flex items-center justify-between text-xs">
                 <span className="text-slate-500 dark:text-slate-400">First Connected</span>
                 <span className="text-slate-700 dark:text-slate-300">
-                  {source.connectedAt || "12 Sep 2026"}
+                  {source.connectedAt || "Active"}
                 </span>
               </div>
 
               <div className="p-3.5 flex items-center justify-between text-xs">
                 <span className="text-slate-500 dark:text-slate-400">Last Successful Sync</span>
                 <span className="text-slate-700 dark:text-slate-300">
-                  {source.lastSuccessfulSync || "Today 10:30 AM"}
+                  {source.lastSuccessfulSync || source.lastSync || "Not synced"}
                 </span>
               </div>
             </div>
 
-            {/* Change property mock box if toggled */}
+            {/* Change property box if toggled */}
             {showPropertySelect && (
               <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3.5 space-y-2 dark:border-blue-900/60 dark:bg-blue-950/30">
                 <label className="text-xs font-semibold text-blue-950 dark:text-blue-200">
-                  Select Associated Property
+                  {source.provider === "shopify" ? "Update Store Domain" : "Update Associated Property"}
                 </label>
                 <div className="flex gap-2">
-                  <select
-                    value={selectedProperty}
-                    onChange={(e) => setSelectedProperty(e.target.value)}
+                  <input
+                    type="text"
+                    value={propertyInput}
+                    onChange={(e) => setPropertyInput(e.target.value)}
+                    placeholder={source.provider === "shopify" ? "store.myshopify.com" : source.provider === "gsc" ? "https://example.com/ or sc-domain:example.com" : "Property ID"}
                     className="flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                  >
-                    <option value={source.property}>{source.property}</option>
-                    <option value={`sc-domain:${clientName.toLowerCase()}.org`}>
-                      sc-domain:{clientName.toLowerCase()}.org (Staging)
-                    </option>
-                    <option value={`https://${clientName.toLowerCase()}.in/`}>
-                      https://{clientName.toLowerCase()}.in/ (URL prefix)
-                    </option>
-                  </select>
+                  />
                   <Button
                     size="sm"
                     variant="primary"
-                    onClick={() => {
-                      onChangeProperty({ ...source, property: selectedProperty });
-                      setShowPropertySelect(false);
-                    }}
+                    onClick={handleApplyProperty}
                   >
                     Apply
                   </Button>
@@ -194,7 +212,7 @@ export function ManageIntegrationSheet({
                 variant="outline"
                 size="sm"
                 onClick={() => onSyncNow(source)}
-                disabled={isSyncing}
+                disabled={isSyncing || source.status === "Disconnected"}
                 className="gap-1.5 justify-center"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin text-blue-600" : ""}`} />
@@ -227,6 +245,7 @@ export function ManageIntegrationSheet({
                 variant="destructive"
                 size="sm"
                 onClick={handleDisconnectClick}
+                disabled={source.status === "Disconnected"}
                 className="gap-1.5 justify-center"
               >
                 <Unlink className="h-3.5 w-3.5" />
@@ -243,9 +262,8 @@ export function ManageIntegrationSheet({
           <DialogHeader>
             <DialogTitle>Disconnect {source.name}?</DialogTitle>
             <DialogDescription>
-              This will remove access to this data source for{" "}
+              This will disconnect <span className="font-semibold text-slate-900 dark:text-slate-100">{source.name}</span> for{" "}
               <span className="font-semibold text-slate-900 dark:text-slate-100">{clientName}</span>.
-              No real connection will be changed during UI Phase 12.
             </DialogDescription>
           </DialogHeader>
 
@@ -255,7 +273,7 @@ export function ManageIntegrationSheet({
               <div>
                 <p className="font-semibold">Impact on Reports & Rankings</p>
                 <p className="mt-0.5 text-[11px] leading-relaxed">
-                  Automatic data refresh for keywords, CTR impressions, and product sync will be paused until this integration is re-established.
+                  Automatic data refresh for keywords, CTR impressions, and product sync will be paused until this integration is re-established. Existing historical data will remain intact.
                 </p>
               </div>
             </div>

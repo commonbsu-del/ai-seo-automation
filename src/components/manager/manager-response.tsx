@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Check, Copy, RotateCcw, CheckSquare } from "lucide-react";
+import { Check, Copy, RotateCcw, CheckSquare, AlertCircle } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import type {
   ManagerMessageData,
@@ -16,6 +16,7 @@ import { CompetitorInsightBlock } from "./competitor-insight";
 import { SummaryInsight } from "./summary-insight";
 import { Sources } from "./sources";
 import { RecommendedActionBlock } from "./recommended-action";
+import { ResultBlock } from "./result-block";
 import { AnalysisState } from "./analysis-state";
 import { ProgressChecklist } from "./progress-checklist";
 import { PartialResult } from "./partial-result";
@@ -89,7 +90,15 @@ export const ManagerResponse: React.FC<ManagerResponseProps> = ({
         <ProgressChecklist steps={message.progressSteps} />
       )}
 
-      {/* Partial Result State */}
+      {/* Partial Result State Banner */}
+      {message.status === "partial" && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-200/80 bg-amber-50/60 p-2.5 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>Notice: This assessment is based on partial SEO telemetry. Some specialist nodes may still be synchronizing.</span>
+        </div>
+      )}
+
+      {/* Partial Result Details (if tools status available) */}
       {message.status === "partial" && message.partialStatus && (
         <PartialResult
           items={message.partialStatus}
@@ -193,6 +202,15 @@ export const ManagerResponse: React.FC<ManagerResponseProps> = ({
         </div>
       )}
 
+      {/* Structured Result Blocks (Findings, Opportunities, Status, etc.) */}
+      {message.resultBlocks && message.resultBlocks.length > 0 && (
+        <div className="space-y-2.5 pt-1">
+          {message.resultBlocks.map((block, idx) => (
+            <ResultBlock key={idx} block={block} />
+          ))}
+        </div>
+      )}
+
       {/* Recommended Action Block */}
       {message.recommendedAction && (
         <div className="pt-1">
@@ -227,18 +245,20 @@ export const ManagerResponse: React.FC<ManagerResponseProps> = ({
         </div>
       )}
 
-      {/* Deep Specialist Links */}
+      {/* Deep Specialist Links (Validated Internal Safe Links) */}
       {message.actionLinks && message.actionLinks.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          {message.actionLinks.map((link, idx) => (
-            <Link
-              key={idx}
-              href={link.href}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-            >
-              <span>{link.label}</span>
-            </Link>
-          ))}
+          {message.actionLinks
+            .filter((link) => typeof link.href === "string" && link.href.startsWith("/") && !link.href.startsWith("//"))
+            .map((link, idx) => (
+              <Link
+                key={idx}
+                href={link.href}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                <span>{link.label}</span>
+              </Link>
+            ))}
         </div>
       )}
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { History, CheckCircle2, Clock } from 'lucide-react';
+import { History, Clock } from 'lucide-react';
 import { TaskActivityItem } from '@/data/mock-tasks';
 
 interface TaskActivityProps {

@@ -107,14 +107,14 @@ export default function AddClientWizardPage() {
 
   // Modals for Integrations
   const [isGscModalOpen, setIsGscModalOpen] = React.useState(false);
-  const [selectedGscProperty, setSelectedGscProperty] = React.useState("sc-domain:wexley.in");
+  const [selectedGscProperty, setSelectedGscProperty] = React.useState("");
 
   const [isGa4ModalOpen, setIsGa4ModalOpen] = React.useState(false);
-  const [ga4Account, setGa4Account] = React.useState("Wexley");
-  const [ga4Property, setGa4Property] = React.useState("Wexley Website - GA4");
+  const [ga4Account, setGa4Account] = React.useState("");
+  const [ga4Property, setGa4Property] = React.useState("");
 
   const [isShopifyModalOpen, setIsShopifyModalOpen] = React.useState(false);
-  const [shopifyDomainInput, setShopifyDomainInput] = React.useState("wexley.myshopify.com");
+  const [shopifyDomainInput, setShopifyDomainInput] = React.useState("");
 
   // Step 4: Users
   const [usersList, setUsersList] = React.useState<WizardUser[]>([
@@ -1137,22 +1137,22 @@ export default function AddClientWizardPage() {
                   <input
                     type="radio"
                     name="gsc-prop"
-                    checked={selectedGscProperty === "sc-domain:wexley.in"}
-                    onChange={() => setSelectedGscProperty("sc-domain:wexley.in")}
+                    checked={selectedGscProperty === (primaryDomain ? `sc-domain:${primaryDomain.replace(/^https?:\/\//, "").replace(/\/$/, "")}` : "sc-domain:domain.com")}
+                    onChange={() => setSelectedGscProperty(primaryDomain ? `sc-domain:${primaryDomain.replace(/^https?:\/\//, "").replace(/\/$/, "")}` : "sc-domain:domain.com")}
                     className="accent-blue-600"
                   />
-                  <span className="font-mono text-xs">sc-domain:wexley.in (Domain Property)</span>
+                  <span className="font-mono text-xs">{primaryDomain ? `sc-domain:${primaryDomain.replace(/^https?:\/\//, "").replace(/\/$/, "")}` : "sc-domain:domain.com"} (Domain Property)</span>
                 </label>
 
                 <label className="flex items-center gap-2.5 p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 cursor-pointer">
                   <input
                     type="radio"
                     name="gsc-prop"
-                    checked={selectedGscProperty === "https://wexley.in/"}
-                    onChange={() => setSelectedGscProperty("https://wexley.in/")}
+                    checked={selectedGscProperty === (primaryDomain ? `https://${primaryDomain.replace(/^https?:\/\//, "").replace(/\/$/, "")}/` : "https://domain.com/")}
+                    onChange={() => setSelectedGscProperty(primaryDomain ? `https://${primaryDomain.replace(/^https?:\/\//, "").replace(/\/$/, "")}/` : "https://domain.com/")}
                     className="accent-blue-600"
                   />
-                  <span className="font-mono text-xs">https://wexley.in/ (URL-Prefix)</span>
+                  <span className="font-mono text-xs">{primaryDomain ? `https://${primaryDomain.replace(/^https?:\/\//, "").replace(/\/$/, "")}/` : "https://domain.com/"} (URL-Prefix)</span>
                 </label>
               </div>
             </div>
@@ -1269,7 +1269,7 @@ export default function AddClientWizardPage() {
               <Input
                 value={shopifyDomainInput}
                 onChange={(e) => setShopifyDomainInput(e.target.value)}
-                placeholder="wexley.myshopify.com"
+                placeholder={primaryDomain ? `${primaryDomain.split(".")[0]}.myshopify.com` : "store.myshopify.com"}
                 className="mt-1 font-mono"
               />
               <p className="mt-1 text-[11px] text-slate-400">

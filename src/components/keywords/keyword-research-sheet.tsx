@@ -6,8 +6,12 @@ import {
   Search,
   Sparkles,
   CheckCircle2,
+  AlertTriangle,
+  AlertCircle,
   Loader2,
   ArrowRight,
+  RefreshCw,
+  SearchX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,15 +21,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 export interface KeywordResearchSheetProps {
   open: boolean;
   onClose: () => void;
+  clientId?: string;
   clientName?: string;
-  onResearchSuccess?: (seed: string, count: number) => void;
+  onResearchSuccess?: (seed: string, status: "completed" | "partial" | "failed" | "no-data") => void;
 }
-
-type ResearchStep = "idle" | "collecting" | "analyzing" | "grouping" | "identifying" | "done" | "error";
 
 export function KeywordResearchSheet({
   open,
   onClose,
+  clientId,
   clientName = "Wexley",
   onResearchSuccess,
 }: KeywordResearchSheetProps) {
@@ -36,57 +40,93 @@ export function KeywordResearchSheet({
   const [lowDifficultyOnly, setLowDifficultyOnly] = React.useState(false);
   const [intentFilter, setIntentFilter] = React.useState("any");
 
-  const [status, setStatus] = React.useState<"form" | "analyzing" | "success" | "error">("form");
-  const [currentStep, setCurrentStep] = React.useState<ResearchStep>("idle");
+  const [status, setStatus] = React.useState<"form" | "analyzing" | "success" | "partial" | "no-data" | "error">("form");
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
   const handleClose = React.useCallback(() => {
+    if (isSubmitting) return; // Prevent closing mid-flight
     setStatus("form");
-    setCurrentStep("idle");
+    setErrorMessage(null);
     onClose();
-  }, [onClose]);
+  }, [isSubmitting, onClose]);
 
   // Handle escape key
   React.useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && open) {
+      if (e.key === "Escape" && open && !isSubmitting) {
         handleClose();
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, handleClose]);
+  }, [open, isSubmitting, handleClose]);
 
   if (!open) return null;
 
-  const handleStartResearch = (e: React.FormEvent) => {
+  const handleStartResearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!seedKeyword.trim()) return;
+    if (!seedKeyword.trim() || isSubmitting) return;
 
+    if (!clientId) {
+      setStatus("error");
+      setErrorMessage("No active client selected. Please select a client to research keywords.");
+      return;
+    }
+
+    setIsSubmitting(true);
     setStatus("analyzing");
-    setCurrentStep("collecting");
+    setErrorMessage(null);
 
-    // Realistic step progression through the mock intelligence engine
-    setTimeout(() => {
-      setCurrentStep("analyzing");
-    }, 700);
+    try {
+      const res = await fetch("/api/seo/keywords/research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_id: clientId,
+          seed_keyword: seedKeyword.trim(),
+          related_limit: Number(resultCount) || 50,
+          suggestions_limit: Number(resultCount) || 50,
+        }),
+      });
 
-    setTimeout(() => {
-      setCurrentStep("grouping");
-    }, 1400);
+      const json = await res.json().catch(() => null);
 
-    setTimeout(() => {
-      setCurrentStep("identifying");
-    }, 2100);
+      if (!res.ok || !json?.ok) {
+        const backendStatus = json?.data?.status;
+        if (backendStatus === "no-data") {
+          setStatus("no-data");
+          onResearchSuccess?.(seedKeyword.trim(), "no-data");
+        } else {
+          setStatus("error");
+          setErrorMessage("Keyword research could not be completed right now. Existing keyword data is still available.");
+          onResearchSuccess?.(seedKeyword.trim(), "failed");
+        }
+        return;
+      }
 
-    setTimeout(() => {
-      setCurrentStep("done");
-      setStatus("success");
-    }, 2800);
+      const responseStatus = json?.data?.status;
+      if (responseStatus === "partial") {
+        setStatus("partial");
+        onResearchSuccess?.(seedKeyword.trim(), "partial");
+      } else if (responseStatus === "no-data") {
+        setStatus("no-data");
+        onResearchSuccess?.(seedKeyword.trim(), "no-data");
+      } else {
+        setStatus("success");
+        onResearchSuccess?.(seedKeyword.trim(), "completed");
+      }
+    } catch {
+      setStatus("error");
+      setErrorMessage("Keyword research could not be completed right now. Existing keyword data is still available.");
+      onResearchSuccess?.(seedKeyword.trim(), "failed");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleViewResults = () => {
-    onResearchSuccess?.(seedKeyword, 112);
-    onClose();
+    handleClose();
   };
 
   return (
@@ -124,8 +164,9 @@ export function KeywordResearchSheet({
               <button
                 type="button"
                 onClick={handleClose}
+                disabled={isSubmitting}
                 aria-label="Close research panel"
-                className="rounded-md p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="rounded-md p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-40"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -154,6 +195,7 @@ export function KeywordResearchSheet({
                       className="pl-9 text-xs"
                       required
                       autoFocus
+                      disabled={isSubmitting}
                     />
                   </div>
                   <span className="text-[10px] text-slate-400 mt-1 block">
@@ -174,6 +216,7 @@ export function KeywordResearchSheet({
                       value={depth}
                       onChange={(e) => setDepth(e.target.value)}
                       className="text-xs"
+                      disabled={isSubmitting}
                     >
                       <option value="Standard">Standard (Balanced)</option>
                       <option value="Deep">Deep (SERP + Gaps)</option>
@@ -193,6 +236,7 @@ export function KeywordResearchSheet({
                       value={resultCount}
                       onChange={(e) => setResultCount(e.target.value)}
                       className="text-xs"
+                      disabled={isSubmitting}
                     >
                       <option value="25">25 Keywords</option>
                       <option value="50">50 Keywords</option>
@@ -214,6 +258,7 @@ export function KeywordResearchSheet({
                     value={intentFilter}
                     onChange={(e) => setIntentFilter(e.target.value)}
                     className="text-xs"
+                    disabled={isSubmitting}
                   >
                     <option value="any">Any Intent (All)</option>
                     <option value="transactional">Transactional (Purchase intent)</option>
@@ -235,6 +280,7 @@ export function KeywordResearchSheet({
                       onChange={(e) => setHighVolumeOnly(e.target.checked)}
                       label="High Volume Priority (>1,000 monthly searches)"
                       className="text-xs"
+                      disabled={isSubmitting}
                     />
 
                     <Checkbox
@@ -242,6 +288,7 @@ export function KeywordResearchSheet({
                       onChange={(e) => setLowDifficultyOnly(e.target.checked)}
                       label="Low Difficulty Focus (KD ≤ 30)"
                       className="text-xs"
+                      disabled={isSubmitting}
                     />
                   </div>
                 </div>
@@ -250,6 +297,7 @@ export function KeywordResearchSheet({
                   <Button
                     type="submit"
                     className="w-full"
+                    disabled={isSubmitting || !seedKeyword.trim()}
                     leftIcon={<Sparkles className="h-4 w-4" />}
                   >
                     Start Keyword Research
@@ -260,75 +308,30 @@ export function KeywordResearchSheet({
 
             {/* Analyzing Progress State */}
             {status === "analyzing" && (
-              <div className="py-6 space-y-6">
-                <div className="text-center space-y-2">
-                  <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400 animate-spin">
-                    <Loader2 className="h-6 w-6" />
-                  </div>
+              <div className="py-8 space-y-6 text-center">
+                <div className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
+                  <Loader2 className="h-7 w-7 animate-spin" />
+                </div>
+                <div className="space-y-1.5">
                   <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    Researching &ldquo;{seedKeyword}&rdquo;...
+                    Researching keywords for &ldquo;{seedKeyword}&rdquo;…
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Querying multi-datacenter SERP index for {clientName}
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+                    Routing to Keyword Intelligence engine to identify search volume, competitive difficulty, and intent clusters.
                   </p>
                 </div>
-
-                {/* Progress Step Labels */}
-                <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-900/40">
-                  <div className="flex items-center gap-3 text-xs">
-                    {currentStep !== "collecting" ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    ) : (
-                      <Loader2 className="h-4 w-4 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
-                    )}
-                    <span className={currentStep === "collecting" ? "font-semibold text-blue-600 dark:text-blue-400" : "text-slate-700 dark:text-slate-300"}>
-                      Collecting related keywords & search variations
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3 text-xs">
-                    {["grouping", "identifying", "done"].includes(currentStep) ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    ) : currentStep === "analyzing" ? (
-                      <Loader2 className="h-4 w-4 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
-                    ) : (
-                      <div className="h-4 w-4 rounded-full border border-slate-300 dark:border-slate-700 shrink-0" />
-                    )}
-                    <span className={currentStep === "analyzing" ? "font-semibold text-blue-600 dark:text-blue-400" : "text-slate-700 dark:text-slate-300"}>
-                      Analyzing search demand & difficulty metrics
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3 text-xs">
-                    {["identifying", "done"].includes(currentStep) ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    ) : currentStep === "grouping" ? (
-                      <Loader2 className="h-4 w-4 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
-                    ) : (
-                      <div className="h-4 w-4 rounded-full border border-slate-300 dark:border-slate-700 shrink-0" />
-                    )}
-                    <span className={currentStep === "grouping" ? "font-semibold text-blue-600 dark:text-blue-400" : "text-slate-700 dark:text-slate-300"}>
-                      Grouping semantic intent clusters
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3 text-xs">
-                    {currentStep === "done" ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    ) : currentStep === "identifying" ? (
-                      <Loader2 className="h-4 w-4 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
-                    ) : (
-                      <div className="h-4 w-4 rounded-full border border-slate-300 dark:border-slate-700 shrink-0" />
-                    )}
-                    <span className={currentStep === "identifying" ? "font-semibold text-blue-600 dark:text-blue-400" : "text-slate-700 dark:text-slate-300"}>
-                      Identifying high-leverage opportunities
-                    </span>
-                  </div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50/50 p-4 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
+                  <p className="font-medium text-slate-700 dark:text-slate-300">
+                    Active Client: {clientName}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Existing database records remain available while research executes.
+                  </p>
                 </div>
               </div>
             )}
 
-            {/* Success State */}
+            {/* Completed Success State */}
             {status === "success" && (
               <div className="py-6 space-y-5 text-center">
                 <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
@@ -340,35 +343,36 @@ export function KeywordResearchSheet({
                     Keyword Research Complete
                   </h4>
                   <p className="text-xs text-slate-500 mt-1">
-                    Discovered expansive keyword opportunities for &ldquo;{seedKeyword}&rdquo;
+                    Successfully discovered and persisted keyword intelligence for &ldquo;{seedKeyword}&rdquo;.
                   </p>
                 </div>
 
-                {/* Metrics Breakdown Tiles */}
-                <div className="grid grid-cols-3 gap-2.5 text-left">
-                  <div className="rounded-lg border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-900/50">
-                    <span className="text-[10px] text-slate-500 block">Keywords</span>
-                    <span className="font-mono text-base font-bold text-slate-900 dark:text-slate-100">
-                      112
-                    </span>
-                    <span className="text-[10px] text-emerald-600 block">+18 new</span>
-                  </div>
+                <div className="pt-2">
+                  <Button
+                    onClick={handleViewResults}
+                    className="w-full"
+                    rightIcon={<ArrowRight className="h-4 w-4" />}
+                  >
+                    View Updated Keywords
+                  </Button>
+                </div>
+              </div>
+            )}
 
-                  <div className="rounded-lg border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-900/50">
-                    <span className="text-[10px] text-slate-500 block">Clusters</span>
-                    <span className="font-mono text-base font-bold text-slate-900 dark:text-slate-100">
-                      8
-                    </span>
-                    <span className="text-[10px] text-slate-400 block">Intent groups</span>
-                  </div>
+            {/* Partial Success State */}
+            {status === "partial" && (
+              <div className="py-6 space-y-5 text-center">
+                <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
+                  <AlertTriangle className="h-6 w-6" />
+                </div>
 
-                  <div className="rounded-lg border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-900/50">
-                    <span className="text-[10px] text-slate-500 block">High Priority</span>
-                    <span className="font-mono text-base font-bold text-emerald-600 dark:text-emerald-400">
-                      14
-                    </span>
-                    <span className="text-[10px] text-slate-400 block">Action ready</span>
-                  </div>
+                <div>
+                  <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                    Partial Research Results Saved
+                  </h4>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Research for &ldquo;{seedKeyword}&rdquo; completed with partial data. Stored results have been synchronized.
+                  </p>
                 </div>
 
                 <div className="pt-2">
@@ -382,12 +386,81 @@ export function KeywordResearchSheet({
                 </div>
               </div>
             )}
+
+            {/* No-Data State */}
+            {status === "no-data" && (
+              <div className="py-6 space-y-5 text-center">
+                <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <SearchX className="h-6 w-6" />
+                </div>
+
+                <div>
+                  <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                    No New Keyword Data Available
+                  </h4>
+                  <p className="text-xs text-slate-500 mt-1">
+                    No new keyword opportunities were identified for &ldquo;{seedKeyword}&rdquo;. Existing stored keyword data remains unchanged.
+                  </p>
+                </div>
+
+                <div className="flex gap-2 pt-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => setStatus("form")}
+                    className="flex-1"
+                  >
+                    Try Another Seed
+                  </Button>
+                  <Button
+                    onClick={handleClose}
+                    className="flex-1"
+                  >
+                    Done
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Failed Error State */}
+            {status === "error" && (
+              <div className="py-6 space-y-5 text-center">
+                <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600 dark:bg-red-950 dark:text-red-400">
+                  <AlertCircle className="h-6 w-6" />
+                </div>
+
+                <div>
+                  <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                    Keyword Research Unavailable
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+                    {errorMessage || "Keyword research could not be completed right now. Existing keyword data is still available."}
+                  </p>
+                </div>
+
+                <div className="flex gap-2 pt-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => setStatus("form")}
+                    className="flex-1"
+                    leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                  >
+                    Try Again
+                  </Button>
+                  <Button
+                    onClick={handleClose}
+                    className="flex-1"
+                  >
+                    Close
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Footer */}
           <div className="shrink-0 border-t border-slate-200 bg-slate-50/70 px-6 py-3 dark:border-slate-800 dark:bg-slate-900/60 flex items-center justify-between text-xs text-slate-500">
             <span>Powered by BrandSure Data Intelligence</span>
-            <Button size="sm" variant="ghost" onClick={handleClose}>
+            <Button size="sm" variant="ghost" onClick={handleClose} disabled={isSubmitting}>
               Cancel
             </Button>
           </div>

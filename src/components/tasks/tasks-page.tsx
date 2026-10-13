@@ -1,20 +1,12 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import {
-  ListTodo,
   CheckCircle2,
-  AlertCircle,
-  Plus,
-  RefreshCw,
   SlidersHorizontal,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
-  MOCK_TASKS,
-  WEXLEY_TASK_KPIS,
   TaskItem,
   TaskStatus,
   TaskPriority,
@@ -62,26 +54,20 @@ const PRIORITY_ORDER: Record<TaskPriority, number> = {
 import { useActiveClient } from '@/contexts/client-context';
 
 export function TasksPageContent({ initialTasks }: { initialTasks?: TaskItem[] }) {
-  const searchParams = useSearchParams();
   const { activeClient } = useActiveClient();
   const clientName = activeClient?.name || 'Wexley';
-  const clientId = activeClient?.id || 'wexley';
 
   const [tasks, setTasks] = useState<TaskItem[]>(() =>
-    initialTasks !== undefined ? initialTasks : MOCK_TASKS
+    initialTasks !== undefined ? initialTasks : []
   );
 
-  React.useEffect(() => {
-    if (initialTasks !== undefined) {
-      setTasks(initialTasks);
-    }
-  }, [initialTasks]);
   const [viewMode, setViewMode] = useState<'list' | 'board'>('list');
   const [filters, setFilters] = useState<TasksFilterState>(INITIAL_FILTERS);
   const [columns, setColumns] = useState<TasksColumnVisibility>(INITIAL_COLUMNS);
   const [isNewTaskOpen, setIsNewTaskOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [isLoading, setIsLoading] = useState(false);
   const pageSize = 20;
 
   const showToast = (msg: string) => {
@@ -90,6 +76,42 @@ export function TasksPageContent({ initialTasks }: { initialTasks?: TaskItem[] }
       setToastMessage(null);
     }, 3500);
   };
+
+  // Fetch tasks from Supabase
+  const fetchTasks = React.useCallback(
+    async (targetClientId?: string) => {
+      const cid = targetClientId || activeClient?.id;
+      if (!cid) return;
+
+      setIsLoading(true);
+      try {
+        const res = await fetch(`/api/seo/tasks?clientId=${encodeURIComponent(cid)}&pageSize=100`);
+        if (!res.ok) throw new Error('Failed to load tasks from database.');
+        const json = await res.json();
+        if (json?.ok && Array.isArray(json.data)) {
+          setTasks(json.data);
+        }
+      } catch (err) {
+        console.error('Failed to load tasks:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [activeClient?.id]
+  );
+
+  // Client switching
+  const lastClientIdRef = React.useRef<string | null>(activeClient?.id || null);
+  React.useEffect(() => {
+    if (activeClient?.id && lastClientIdRef.current && lastClientIdRef.current !== activeClient.id) {
+      lastClientIdRef.current = activeClient.id;
+      setTasks([]);
+      setCurrentPage(1);
+      fetchTasks(activeClient.id);
+    } else if (activeClient?.id) {
+      lastClientIdRef.current = activeClient.id;
+    }
+  }, [activeClient?.id, fetchTasks]);
 
   // KPIs dynamically computed from active client task list
   const kpis = useMemo(() => {
@@ -196,7 +218,7 @@ export function TasksPageContent({ initialTasks }: { initialTasks?: TaskItem[] }
   const totalPages = Math.ceil(sortedTasks.length / pageSize) || 1;
 
   // Actions
-  const handleStatusChange = (taskId: string, newStatus: TaskStatus) => {
+  const handleStatusChange = async (taskId: string, newStatus: TaskStatus) => {
     setTasks((prev) =>
       prev.map((t) => {
         if (t.id === taskId) {
@@ -212,6 +234,27 @@ export function TasksPageContent({ initialTasks }: { initialTasks?: TaskItem[] }
         return t;
       })
     );
+
+    const dbStatusMap: Record<string, 'open' | 'in_progress' | 'awaiting_approval' | 'completed' | 'cancelled'> = {
+      'To Do': 'open',
+      'In Progress': 'in_progress',
+      Blocked: 'awaiting_approval',
+      Completed: 'completed',
+      Cancelled: 'cancelled',
+    };
+
+    if (activeClient?.id) {
+      await fetch('/api/seo/tasks', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: activeClient.id,
+          task_id: taskId,
+          status: dbStatusMap[newStatus] || 'open',
+        }),
+      }).catch(() => null);
+    }
+
     showToast(`Task status updated to "${newStatus}"`);
   };
 
@@ -275,7 +318,11 @@ export function TasksPageContent({ initialTasks }: { initialTasks?: TaskItem[] }
       />
 
       {/* Main Content: List or Board */}
-      {sortedTasks.length === 0 ? (
+      {isLoading ? (
+        <div className="rounded-lg border border-[#27272A] bg-[#121214] p-12 text-center text-[#71717A] text-sm">
+          Loading tasks from Supabase...
+        </div>
+      ) : sortedTasks.length === 0 ? (
         <div className="rounded-lg border border-[#27272A] bg-[#121214] p-12 text-center space-y-3">
           <div className="w-10 h-10 rounded-full bg-zinc-800/80 border border-zinc-700/60 flex items-center justify-center mx-auto text-[#71717A]">
             <SlidersHorizontal className="w-5 h-5" />

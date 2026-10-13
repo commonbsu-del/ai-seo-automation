@@ -1,26 +1,22 @@
 import { Suspense } from 'react';
 import { Metadata } from 'next';
 import { ProductDetailPageContent } from '@/components/products/product-detail-page';
-import { MOCK_PRODUCTS } from '@/data/mock-products';
+import { getCurrentClient } from '@/lib/auth/client-access';
+import { getClientProductDetail } from '@/lib/data/products';
 
 interface ProductPageProps {
   params: Promise<{ id: string }>;
 }
 
-import { getCurrentClient } from '@/lib/auth/client-access';
-import { getClientProductDetail } from '@/lib/data/products';
-
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { id } = await params;
   const activeClient = await getCurrentClient();
   const product = activeClient ? await getClientProductDetail(activeClient.id, id) : null;
-  const fallback = MOCK_PRODUCTS.find(p => p.id === id || p.url.endsWith(id));
-  const activeProduct = product || fallback;
-  const title = activeProduct ? `${activeProduct.title} — Product SEO | BrandSure` : 'Product Detail — SEO | BrandSure';
+  const title = product ? `${product.title} — Product SEO | BrandSure` : 'Product Detail — SEO | BrandSure';
 
   return {
     title,
-    description: `Product SEO health, keywords, images and internal link audit for ${activeProduct?.title || 'product'}.`,
+    description: `Product SEO health, keywords, images and internal link audit for ${product?.title || 'product'}.`,
   };
 }
 

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
-import { TaskDetailData, TaskItem, TaskStatus } from '@/data/mock-tasks';
+import { TaskDetailData, TaskStatus } from '@/data/mock-tasks';
 import { TaskDetailHeader } from './task-detail-header';
 import { TaskDetails } from './task-details';
 import { TaskEvidence } from './task-evidence';

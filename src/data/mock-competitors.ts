@@ -77,7 +77,8 @@ export type WebsiteChangeEvidenceType =
   | 'confirmed_new'
   | 'confirmed_updated'
   | 'sitemap_signal'
-  | 'baseline';
+  | 'baseline'
+  | 'unknown';
 
 export type WebsiteUrlType = 'Product' | 'Collection' | 'Page' | 'Blog' | 'Other';
 

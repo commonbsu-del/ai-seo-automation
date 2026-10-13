@@ -5,7 +5,6 @@ import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
-  MOCK_APPROVALS,
   ApprovalItem,
   ApprovalStatus,
 } from '@/data/mock-approvals';
@@ -31,22 +30,18 @@ export function ApprovalsPageContent({ initialApprovals }: { initialApprovals?: 
   const searchParams = useSearchParams();
   const { activeClient } = useActiveClient();
   const clientName = activeClient?.name || 'Wexley';
-  const clientId = activeClient?.id || 'wexley';
 
   const [approvals, setApprovals] = useState<ApprovalItem[]>(() =>
-    initialApprovals !== undefined ? initialApprovals : MOCK_APPROVALS
+    initialApprovals !== undefined ? initialApprovals : []
   );
 
-  React.useEffect(() => {
-    if (initialApprovals !== undefined) {
-      setApprovals(initialApprovals);
-    }
-  }, [initialApprovals]);
   const [activeTab, setActiveTab] = useState<ApprovalStatus>('Pending');
   const [filters, setFilters] = useState<ApprovalsFilterState>(INITIAL_FILTERS);
-  const [selectedApproval, setSelectedApproval] = useState<ApprovalItem | null>(null);
+  const [selectedApprovalId, setSelectedApprovalId] = useState<string | null>(null);
   const [rejectingApproval, setRejectingApproval] = useState<ApprovalItem | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isActionPending, setIsActionPending] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -55,15 +50,49 @@ export function ApprovalsPageContent({ initialApprovals }: { initialApprovals?: 
     }, 3500);
   };
 
-  const approvalIdParam = searchParams.get('id');
-  React.useEffect(() => {
-    if (approvalIdParam) {
-      const match = approvals.find((a) => a.id === approvalIdParam);
-      if (match) {
-        setSelectedApproval(match);
+  // Fetch approvals from Supabase
+  const fetchApprovals = React.useCallback(
+    async (targetClientId?: string) => {
+      const cid = targetClientId || activeClient?.id;
+      if (!cid) return;
+
+      setIsLoading(true);
+      try {
+        const res = await fetch(`/api/seo/approvals?clientId=${encodeURIComponent(cid)}&pageSize=100`);
+        if (!res.ok) throw new Error('Failed to load approvals from database.');
+        const json = await res.json();
+        if (json?.ok && Array.isArray(json.data)) {
+          setApprovals(json.data);
+        }
+      } catch (err) {
+        console.error('Failed to load approvals:', err);
+      } finally {
+        setIsLoading(false);
       }
+    },
+    [activeClient?.id]
+  );
+
+  // Client switching: clear old approval state and reload new client data
+  const lastClientIdRef = React.useRef<string | null>(activeClient?.id || null);
+  React.useEffect(() => {
+    if (activeClient?.id && lastClientIdRef.current && lastClientIdRef.current !== activeClient.id) {
+      lastClientIdRef.current = activeClient.id;
+      setApprovals([]);
+      setSelectedApprovalId(null);
+      setRejectingApproval(null);
+      fetchApprovals(activeClient.id);
+    } else if (activeClient?.id) {
+      lastClientIdRef.current = activeClient.id;
     }
-  }, [approvalIdParam, approvals]);
+  }, [activeClient?.id, fetchApprovals]);
+
+  const approvalIdParam = searchParams.get('id');
+  const activeSelected = useMemo(() => {
+    const targetId = selectedApprovalId ?? approvalIdParam;
+    if (!targetId) return null;
+    return approvals.find((a) => a.id === targetId) || null;
+  }, [selectedApprovalId, approvalIdParam, approvals]);
 
   // KPIs
   const counts = useMemo(() => {
@@ -120,75 +149,160 @@ export function ApprovalsPageContent({ initialApprovals }: { initialApprovals?: 
   }, [approvals, activeTab, filters]);
 
   // Actions
-  const handleApprove = (id: string, reviewerNote?: string) => {
-    setApprovals((prev) =>
-      prev.map((a) => {
-        if (a.id === id) {
-          return {
-            ...a,
-            status: 'Approved',
-            approvedBy: 'Akhil (Agency Admin)',
-            approvedAt: 'Today, 12:45 PM',
-            implementationStatus: 'Pending Implementation',
-            editedNote: reviewerNote || a.editedNote,
-          };
-        }
-        return a;
-      })
-    );
-    setSelectedApproval(null);
-    showToast('Change approved for implementation');
+  // APPROVE: 0 n8n calls, 0 implementation calls. Persists decision only.
+  const handleApprove = async (id: string, reviewerNote?: string) => {
+    if (isActionPending || !activeClient?.id) return;
+    setIsActionPending(true);
+
+    try {
+      const res = await fetch('/api/seo/approvals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'approve',
+          client_id: activeClient.id,
+          approval_id: id,
+          notes: reviewerNote,
+        }),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson?.error?.message || 'Failed to persist approval.');
+      }
+
+      setApprovals((prev) =>
+        prev.map((a) => {
+          if (a.id === id) {
+            return {
+              ...a,
+              status: 'Approved',
+              approvedBy: 'Authorized Reviewer',
+              approvedAt: 'Just now',
+              editedNote: reviewerNote || a.editedNote,
+            };
+          }
+          return a;
+        })
+      );
+      setSelectedApprovalId(null);
+      showToast('Change approved (implementation scheduled for later phase)');
+      fetchApprovals(activeClient.id);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Approval failed.';
+      showToast(`Error: ${msg}`);
+    } finally {
+      setIsActionPending(false);
+    }
   };
 
-  const handleReject = (id: string, reason: string, note?: string) => {
-    setApprovals((prev) =>
-      prev.map((a) => {
-        if (a.id === id) {
-          return {
-            ...a,
-            status: 'Rejected',
-            rejectedBy: 'Akhil',
-            rejectedAt: 'Today',
-            rejectReason: reason,
-            rejectNote: note,
-          };
-        }
-        return a;
-      })
-    );
-    setSelectedApproval(null);
-    setRejectingApproval(null);
-    showToast(`Recommendation rejected: ${reason}`);
+  // REJECT: Persists rejection. Does NOT delete record. 0 n8n calls.
+  const handleReject = async (id: string, reason: string, note?: string) => {
+    if (isActionPending || !activeClient?.id) return;
+    setIsActionPending(true);
+
+    try {
+      const res = await fetch('/api/seo/approvals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reject',
+          client_id: activeClient.id,
+          approval_id: id,
+          reason,
+          notes: note,
+        }),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson?.error?.message || 'Failed to persist rejection.');
+      }
+
+      setApprovals((prev) =>
+        prev.map((a) => {
+          if (a.id === id) {
+            return {
+              ...a,
+              status: 'Rejected',
+              rejectedBy: 'Authorized Reviewer',
+              rejectedAt: 'Just now',
+              rejectReason: reason,
+              rejectNote: note,
+            };
+          }
+          return a;
+        })
+      );
+      setSelectedApprovalId(null);
+      setRejectingApproval(null);
+      showToast(`Recommendation rejected: ${reason}`);
+      fetchApprovals(activeClient.id);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Rejection failed.';
+      showToast(`Error: ${msg}`);
+    } finally {
+      setIsActionPending(false);
+    }
   };
 
-  const handleSaveEdit = (
+  // EDIT: Persists custom values into public.seo_approvals. Does NOT implement.
+  const handleSaveEdit = async (
     id: string,
     editedValue: string,
     note?: string,
     andApprove?: boolean
   ) => {
-    setApprovals((prev) =>
-      prev.map((a) => {
-        if (a.id === id) {
-          return {
-            ...a,
-            status: andApprove ? 'Approved' : 'Edited',
-            editedValue,
-            editedNote: note,
-            approvedBy: andApprove ? 'Akhil (Agency Admin)' : a.approvedBy,
-            approvedAt: andApprove ? 'Today, 12:45 PM' : a.approvedAt,
-            implementationStatus: andApprove ? 'Pending Implementation' : undefined,
-          };
-        }
-        return a;
-      })
-    );
-    setSelectedApproval(null);
-    showToast(
-      andApprove
-        ? 'Custom recommendation saved and approved'
-        : 'Custom recommendation saved to Edited tab'
-    );
+    if (isActionPending || !activeClient?.id) return;
+    setIsActionPending(true);
+
+    try {
+      const res = await fetch('/api/seo/approvals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'edit',
+          client_id: activeClient.id,
+          approval_id: id,
+          edited_value: editedValue,
+          notes: note,
+          and_approve: andApprove,
+        }),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson?.error?.message || 'Failed to persist edit.');
+      }
+
+      setApprovals((prev) =>
+        prev.map((a) => {
+          if (a.id === id) {
+            return {
+              ...a,
+              status: andApprove ? 'Approved' : 'Edited',
+              editedValue,
+              editedNote: note,
+              approvedBy: andApprove ? 'Authorized Reviewer' : a.approvedBy,
+              approvedAt: andApprove ? 'Just now' : a.approvedAt,
+            };
+          }
+          return a;
+        })
+      );
+      setSelectedApprovalId(null);
+      showToast(
+        andApprove
+          ? 'Custom recommendation saved and approved'
+          : 'Custom recommendation saved to Edited tab'
+      );
+      fetchApprovals(activeClient.id);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Edit save failed.';
+      showToast(`Error: ${msg}`);
+    } finally {
+      setIsActionPending(false);
+    }
   };
 
   const handleExport = () => {
@@ -238,7 +352,11 @@ export function ApprovalsPageContent({ initialApprovals }: { initialApprovals?: 
       />
 
       {/* Main List */}
-      {filteredApprovals.length === 0 ? (
+      {isLoading ? (
+        <div className="rounded-lg border border-[#27272A] bg-[#121214] p-12 text-center text-[#71717A] text-sm">
+          Loading approvals from Supabase...
+        </div>
+      ) : filteredApprovals.length === 0 ? (
         <div className="rounded-lg border border-[#27272A] bg-[#121214] p-12 text-center space-y-3">
           <div className="w-10 h-10 rounded-full bg-zinc-800/80 border border-zinc-700/60 flex items-center justify-center mx-auto text-[#71717A]">
             <ShieldCheck className="w-5 h-5" />
@@ -263,7 +381,7 @@ export function ApprovalsPageContent({ initialApprovals }: { initialApprovals?: 
       ) : (
         <ApprovalsList
           approvals={filteredApprovals}
-          onSelectApproval={(item) => setSelectedApproval(item)}
+          onSelectApproval={(item) => setSelectedApprovalId(item.id)}
           onApproveQuick={(id, e) => {
             e.stopPropagation();
             handleApprove(id);
@@ -277,9 +395,9 @@ export function ApprovalsPageContent({ initialApprovals }: { initialApprovals?: 
 
       {/* Detail Slide-over Drawer */}
       <ApprovalDetailDrawer
-        approval={selectedApproval}
-        isOpen={Boolean(selectedApproval)}
-        onClose={() => setSelectedApproval(null)}
+        approval={activeSelected}
+        isOpen={Boolean(activeSelected)}
+        onClose={() => setSelectedApprovalId(null)}
         onApprove={handleApprove}
         onReject={handleReject}
         onSaveEdit={handleSaveEdit}

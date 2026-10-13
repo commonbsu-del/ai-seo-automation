@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useActiveClient } from '@/contexts/client-context';
 import {
   getApprovalById,
   ApprovalItem,
@@ -14,17 +15,51 @@ import { ApprovalReviewWorkspace } from '@/components/approvals/approval-review-
 export default function ApprovalDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const { activeClient } = useActiveClient();
   const id = params?.id as string;
 
   const [approval, setApproval] = React.useState<ApprovalItem | null>(null);
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
+  const [isActionPending, setIsActionPending] = React.useState(false);
 
   React.useEffect(() => {
-    if (id) {
-      const found = getApprovalById(id);
-      if (found) setApproval(found);
+    let isMounted = true;
+    async function loadApproval() {
+      if (!id) return;
+      if (activeClient?.id) {
+        try {
+          const res = await fetch(`/api/seo/approvals?clientId=${encodeURIComponent(activeClient.id)}&pageSize=100`);
+          if (res.ok) {
+            const json = await res.json();
+            if (json?.ok && Array.isArray(json.data)) {
+              const match = json.data.find((a: ApprovalItem) => a.id === id);
+              if (match && isMounted) {
+                setApproval(match);
+                return;
+              }
+            }
+          }
+          if (isMounted) {
+            setApproval(null);
+            return;
+          }
+        } catch (err) {
+          console.error('Failed to load approval from DB:', err);
+          if (isMounted) {
+            setApproval(null);
+            return;
+          }
+        }
+      } else {
+        const found = getApprovalById(id);
+        if (found && isMounted) setApproval(found);
+      }
     }
-  }, [id]);
+    loadApproval();
+    return () => {
+      isMounted = false;
+    };
+  }, [id, activeClient?.id]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -50,61 +85,142 @@ export default function ApprovalDetailPage() {
     );
   }
 
-  const handleApprove = (approvalId: string, reviewerNote?: string) => {
-    setApproval((prev) =>
-      prev
-        ? {
-            ...prev,
-            status: 'Approved',
-            approvedBy: 'Akhil (Agency Admin)',
-            approvedAt: 'Just now',
-            editedNote: reviewerNote || prev.editedNote,
-          }
-        : null
-    );
-    showToast('Change approved for implementation');
+  const handleApprove = async (approvalId: string, reviewerNote?: string) => {
+    if (isActionPending || !activeClient?.id) return;
+    setIsActionPending(true);
+
+    try {
+      const res = await fetch('/api/seo/approvals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'approve',
+          client_id: activeClient.id,
+          approval_id: approvalId,
+          notes: reviewerNote,
+        }),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson?.error?.message || 'Failed to approve record.');
+      }
+
+      setApproval((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'Approved',
+              approvedBy: 'Authorized Reviewer',
+              approvedAt: 'Just now',
+              editedNote: reviewerNote || prev.editedNote,
+            }
+          : null
+      );
+      showToast('Change approved (implementation scheduled for later phase)');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Approval failed.';
+      showToast(`Error: ${msg}`);
+    } finally {
+      setIsActionPending(false);
+    }
   };
 
-  const handleReject = (approvalId: string, reason: string, note?: string) => {
-    setApproval((prev) =>
-      prev
-        ? {
-            ...prev,
-            status: 'Rejected',
-            rejectedBy: 'Akhil (Agency Admin)',
-            rejectedAt: 'Just now',
-            rejectReason: reason,
-            rejectNote: note,
-          }
-        : null
-    );
-    showToast('Recommendation rejected');
+  const handleReject = async (approvalId: string, reason: string, note?: string) => {
+    if (isActionPending || !activeClient?.id) return;
+    setIsActionPending(true);
+
+    try {
+      const res = await fetch('/api/seo/approvals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reject',
+          client_id: activeClient.id,
+          approval_id: approvalId,
+          reason,
+          notes: note,
+        }),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson?.error?.message || 'Failed to reject record.');
+      }
+
+      setApproval((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'Rejected',
+              rejectedBy: 'Authorized Reviewer',
+              rejectedAt: 'Just now',
+              rejectReason: reason,
+              rejectNote: note,
+            }
+          : null
+      );
+      showToast('Recommendation rejected');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Rejection failed.';
+      showToast(`Error: ${msg}`);
+    } finally {
+      setIsActionPending(false);
+    }
   };
 
-  const handleSaveEdit = (
+  const handleSaveEdit = async (
     approvalId: string,
     editedValue: string,
     note?: string,
     andApprove?: boolean
   ) => {
-    setApproval((prev) =>
-      prev
-        ? {
-            ...prev,
-            recommendedValue: editedValue,
-            editedValue,
-            editedNote: note,
-            status: andApprove ? 'Approved' : 'Edited',
-            ...(andApprove
-              ? {
-                  approvedBy: 'Akhil (Agency Admin)',
-                  approvedAt: 'Just now',
-                }
-              : {}),
-          }
-        : null
-    );
-    showToast(andApprove ? 'Change edited & approved' : 'Draft edit saved');
+    if (isActionPending || !activeClient?.id) return;
+    setIsActionPending(true);
+
+    try {
+      const res = await fetch('/api/seo/approvals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'edit',
+          client_id: activeClient.id,
+          approval_id: approvalId,
+          edited_value: editedValue,
+          notes: note,
+          and_approve: andApprove,
+        }),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson?.error?.message || 'Failed to edit record.');
+      }
+
+      setApproval((prev) =>
+        prev
+          ? {
+              ...prev,
+              recommendedValue: editedValue,
+              editedValue,
+              editedNote: note,
+              status: andApprove ? 'Approved' : 'Edited',
+              ...(andApprove
+                ? {
+                    approvedBy: 'Authorized Reviewer',
+                    approvedAt: 'Just now',
+                  }
+                : {}),
+            }
+          : null
+      );
+      showToast(andApprove ? 'Change edited & approved' : 'Draft edit saved');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Save failed.';
+      showToast(`Error: ${msg}`);
+    } finally {
+      setIsActionPending(false);
+    }
   };
 
   return (

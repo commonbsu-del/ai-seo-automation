@@ -10,12 +10,6 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  TaskPriority,
-  TaskStatus,
-  TaskType,
-  TaskEntityType,
-} from '@/data/mock-tasks';
 
 export interface TasksFilterState {
   search: string;

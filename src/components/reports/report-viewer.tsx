@@ -20,17 +20,14 @@ import {
   Printer,
   MoreHorizontal,
   TrendingUp,
-  TrendingDown,
   Target,
   Search,
   Package,
   Users,
   CheckCircle2,
   AlertTriangle,
-  AlertCircle,
   ArrowUpRight,
   ArrowDownRight,
-  Minus,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -46,9 +43,13 @@ import {
 } from '@/data/mock-reports';
 
 const emptySubscribe = () => () => {};
+const CHART_COLORS = ['#2563eb', '#4f46e5', '#0284c7', '#059669', '#8b5cf6'];
 
 interface ReportViewerProps {
   report: ReportRecord;
+  detailData?: ReportDetailData;
+  clientName?: string;
+  dataQuality?: Record<string, unknown>;
 }
 
 // ── Section Wrapper ──────────────────────────────────────────
@@ -141,10 +142,10 @@ function PriorityTag({ priority }: { priority: string }) {
 
 // ── Main Viewer ──────────────────────────────────────────────
 
-export function ReportViewer({ report }: ReportViewerProps) {
+export function ReportViewer({ report, detailData, clientName, dataQuality }: ReportViewerProps) {
   const { showToast } = useToast();
   const mounted = React.useSyncExternalStore(emptySubscribe, () => true, () => false);
-  const detail: ReportDetailData = SEPTEMBER_REPORT_DETAIL;
+  const detail: ReportDetailData = detailData || SEPTEMBER_REPORT_DETAIL;
 
   const handlePrint = () => {
     window.print();
@@ -157,8 +158,6 @@ export function ReportViewer({ report }: ReportViewerProps) {
       type: 'info',
     });
   };
-
-  const CHART_COLORS = ['#2563eb', '#4f46e5', '#0284c7', '#059669', '#8b5cf6'];
 
   const sections = report.sections;
 
@@ -195,11 +194,33 @@ export function ReportViewer({ report }: ReportViewerProps) {
 
       {/* Report Document */}
       <div className="max-w-[1100px] mx-auto space-y-5 print:space-y-4 print:max-w-none">
+        {/* Partial Report Note */}
+        {report.status === 'Partial' && (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 dark:text-amber-300 flex items-start gap-2.5 print:border print:border-amber-400">
+            <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-amber-300">Data Coverage: Partial</p>
+              <p className="text-[11px] text-amber-200/80 mt-0.5">
+                {dataQuality && typeof dataQuality === 'object' && ('notes' in dataQuality || 'issues' in dataQuality)
+                  ? String((dataQuality as Record<string, unknown>).notes || (dataQuality as Record<string, unknown>).issues)
+                  : 'Some provider metrics or ranking snapshots had partial coverage for this period. Metric deltas should be evaluated as directional.'}
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* ── Cover / Header ──────────────────────── */}
         <div className="rounded-xl border border-slate-200/80 bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 p-8 sm:p-10 text-white dark:from-slate-900 dark:via-slate-900 dark:to-blue-950 print:bg-white print:from-white print:to-white print:text-slate-900 print:border print:border-slate-300 print:p-6">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-300 dark:text-blue-400 print:text-blue-700">
-            WEXLEY
-          </p>
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-300 dark:text-blue-400 print:text-blue-700">
+              {clientName?.toUpperCase() || 'BRAND / CLIENT'}
+            </p>
+            {report.status === 'Partial' && (
+              <Badge variant="warning" className="text-[10px]">
+                Partial Report
+              </Badge>
+            )}
+          </div>
           <h1 className="text-2xl sm:text-3xl font-bold mt-2 tracking-tight print:text-slate-900">
             SEO Performance Report
           </h1>

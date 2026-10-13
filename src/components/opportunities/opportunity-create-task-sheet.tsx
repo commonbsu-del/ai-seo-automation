@@ -19,6 +19,8 @@ export interface OpportunityCreateTaskSheetProps {
   onTaskCreated?: ((opportunityId: string) => void) | ((task: { title: string; priority: string; description: string }) => void);
 }
 
+import { useActiveClient } from '@/contexts/client-context';
+
 export function OpportunityCreateTaskSheet({
   open,
   isOpen,
@@ -35,6 +37,7 @@ export function OpportunityCreateTaskSheet({
     `Implement targeted optimizations for ${opportunity.entityLabel} based on findings from ${opportunity.sourceAgent}. Potential impact: ${opportunity.potential}.`;
 
   const { showToast } = useToast();
+  const { activeClient } = useActiveClient();
   const [prevOpportunity, setPrevOpportunity] = React.useState(opportunity);
   const [title, setTitle] = React.useState(opportunity.title);
   const [priority, setPriority] = React.useState<OpportunityPriority>(opportunity.priority);
@@ -61,15 +64,55 @@ export function OpportunityCreateTaskSheet({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isSheetOpen, onClose]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || isSubmitting) return;
+
+    if (!activeClient?.id) {
+      showToast({
+        title: 'Error',
+        description: 'No active workspace selected.',
+        type: 'error',
+      });
+      return;
+    }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      // 1. Write task to public.seo_tasks preserving opportunity traceability
+      const res = await fetch('/api/seo/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: activeClient.id,
+          title: title.trim(),
+          description: description.trim(),
+          priority: priority.toLowerCase(),
+          task_type: opportunity.type,
+          entity_label: opportunity.entityLabel,
+          source_agent: opportunity.sourceAgent,
+          opportunity_id: opportunity.id,
+          source_opportunity_type: opportunity.type,
+        }),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson?.error?.message || 'Failed to persist task in database.');
+      }
+
+      // 2. Update opportunity status in public.seo_opportunities
+      await fetch('/api/seo/opportunities', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: activeClient.id,
+          opportunity_id: opportunity.id,
+          status: 'converted_to_task',
+        }),
+      }).catch(() => null);
+
       if (typeof onTaskCreated === 'function') {
-        // Support both callback signatures
         try {
           (onTaskCreated as (task: { title: string; priority: string; description: string }) => void)({
             title,
@@ -80,13 +123,23 @@ export function OpportunityCreateTaskSheet({
           (onTaskCreated as (id: string) => void)(opportunity.id);
         }
       }
+
       showToast({
         title: 'Task Created',
-        description: `Task "${title}" created and scheduled for execution.`,
+        description: `Task "${title}" created and saved to database.`,
         type: 'success',
       });
       onClose();
-    }, 400);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error creating task.';
+      showToast({
+        title: 'Error',
+        description: msg,
+        type: 'error',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (!isSheetOpen) return null;

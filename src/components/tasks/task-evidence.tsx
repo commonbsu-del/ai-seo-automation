@@ -1,5 +1,5 @@
 import React from 'react';
-import { Database, Search, Globe, TrendingDown, Layers } from 'lucide-react';
+import { Database, Search, Globe, Layers } from 'lucide-react';
 import { TaskDetailData } from '@/data/mock-tasks';
 
 interface TaskEvidenceProps {

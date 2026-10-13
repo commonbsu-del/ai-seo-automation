@@ -3,7 +3,7 @@ export type FreshnessType = "live" | "fresh" | "cached" | "historical";
 export interface ManagerSource {
   id: string;
   name: string;
-  freshness: string;
+  freshness?: string;
   type?: FreshnessType;
 }
 
@@ -81,6 +81,8 @@ export interface ResponseSection {
   content: string;
 }
 
+import type { NormalizedResultBlock } from "@/lib/n8n/normalize-manager";
+
 export interface ManagerMessageData {
   id: string;
   role: "user" | "manager";
@@ -100,6 +102,7 @@ export interface ManagerMessageData {
   sources?: ManagerSource[];
   freshnessLabel?: string;
   recommendedAction?: RecommendedAction;
+  resultBlocks?: NormalizedResultBlock[];
   followUpPrompts?: string[];
   actionLinks?: { label: string; href: string }[];
 }

@@ -79,6 +79,40 @@ export function RankingHistoryChart({ history, currentRank, bestRank }: RankingH
     );
   }
 
+  if (filteredData.length === 1) {
+    const single = filteredData[0];
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-slate-300">Ranking Trend</span>
+            <span className="text-[11px] text-slate-500">(Position #1 at top)</span>
+          </div>
+        </div>
+
+        <div className="flex h-48 w-full flex-col items-center justify-center rounded-lg border border-dashed border-slate-800 bg-slate-900/30 p-4 text-center">
+          <div className="text-2xl font-bold font-mono text-emerald-400">
+            {single.position !== null ? `#${single.position}` : "—"}
+          </div>
+          <p className="mt-1 text-xs text-slate-300">Recorded snapshot on {single.date}</p>
+          <p className="mt-2 text-[11px] text-slate-400 max-w-xs">
+            More history will appear after additional ranking checks.
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
+          <span>
+            Current: <strong className="text-slate-300 font-mono">#{currentRank ?? "—"}</strong>
+          </span>
+          <span>
+            Best Historical:{" "}
+            <strong className="text-emerald-400 font-mono">#{bestRank ?? "—"}</strong>
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">

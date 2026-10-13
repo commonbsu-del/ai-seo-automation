@@ -56,6 +56,13 @@ function StatusIndicator({
           Ready
         </span>
       );
+    case 'Partial':
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+          Partial
+        </span>
+      );
     case 'Generating':
       return (
         <div>

@@ -50,7 +50,7 @@ export async function proxy(request: NextRequest) {
   const isPublicRoute =
     pathname.startsWith("/login") ||
     pathname.startsWith("/auth") ||
-    pathname.startsWith("/api/auth");
+    pathname.startsWith("/api");
 
   // Authenticated user trying to access /login
   if (isAuthenticated && pathname === "/login") {

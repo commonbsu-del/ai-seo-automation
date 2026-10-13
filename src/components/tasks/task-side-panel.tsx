@@ -2,8 +2,6 @@ import React from 'react';
 import Link from 'next/link';
 import {
   Layers,
-  Calendar,
-  Clock,
   User,
   Bot,
   Users,
@@ -11,7 +9,6 @@ import {
   ArrowRight,
   ShieldAlert,
   Sparkles,
-  CheckCircle2,
 } from 'lucide-react';
 import { TaskItem } from '@/data/mock-tasks';
 import { TaskPriorityBadge } from './task-priority-badge';

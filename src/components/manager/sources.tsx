@@ -39,8 +39,12 @@ export const Sources: React.FC<SourcesProps> = ({ sources, className }) => {
               <span className="font-semibold text-slate-800 dark:text-slate-200">
                 {src.name}
               </span>
-              <span className="text-slate-300 dark:text-slate-700">·</span>
-              <span className="font-mono text-slate-400">{src.freshness}</span>
+              {src.freshness && (
+                <>
+                  <span className="text-slate-300 dark:text-slate-700">·</span>
+                  <span className="font-mono text-slate-400">{src.freshness}</span>
+                </>
+              )}
             </div>
           ))}
         </div>

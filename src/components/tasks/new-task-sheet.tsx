@@ -19,7 +19,10 @@ interface NewTaskSheetProps {
   onTaskCreated: (task: TaskItem) => void;
 }
 
+import { useActiveClient } from '@/contexts/client-context';
+
 export function NewTaskSheet({ isOpen, onClose, onTaskCreated }: NewTaskSheetProps) {
+  const { activeClient } = useActiveClient();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('High');
@@ -28,44 +31,77 @@ export function NewTaskSheet({ isOpen, onClose, onTaskCreated }: NewTaskSheetPro
   const [type, setType] = useState<TaskType>('Product SEO');
   const [entityType, setEntityType] = useState<TaskEntityType>('Product');
   const [entityLabel, setEntityLabel] = useState('');
-  const [entityUrl, setEntityUrl] = useState('');
   const [dueDate, setDueDate] = useState('8 Oct');
   const [source, setSource] = useState<TaskSource>('Manual');
   const [notes, setNotes] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || isSubmitting) return;
 
-    const newTask: TaskItem = {
-      id: `task-${Date.now()}`,
-      title: title.trim(),
-      description: description.trim() || 'Custom optimization task planned in workspace.',
-      priority,
-      status,
-      assignee,
-      assigneeType:
-        assignee === 'Akhil'
-          ? 'User'
-          : assignee.includes('Agent')
-          ? 'Agent'
-          : assignee.includes('Team')
-          ? 'Team'
-          : 'Unassigned',
-      type,
-      entityType,
-      entityLabel: entityLabel.trim() || 'General Workspace',
-      entityUrl: entityUrl.trim() || undefined,
-      source,
-      dueDate,
-      createdAt: 'Just now',
-      updatedAt: 'Just now',
-    };
+    if (!activeClient?.id) {
+      return;
+    }
 
-    onTaskCreated(newTask);
-    onClose();
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/seo/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: activeClient.id,
+          title: title.trim(),
+          description: description.trim() || 'Custom optimization task planned in workspace.',
+          priority: priority.toLowerCase(),
+          task_type: type,
+          entity_label: entityLabel.trim() || 'General Workspace',
+          source_agent: source || 'Manual',
+        }),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson?.error?.message || 'Failed to persist task in database.');
+      }
+
+      const resJson = await res.json();
+      const dbTask = resJson.data;
+
+      const newTask: TaskItem = {
+        id: dbTask.id,
+        title: dbTask.title,
+        description: dbTask.description || '',
+        priority,
+        status: 'To Do',
+        assignee,
+        assigneeType:
+          assignee === 'Akhil'
+            ? 'User'
+            : assignee.includes('Agent')
+            ? 'Agent'
+            : assignee.includes('Team')
+            ? 'Team'
+            : 'Unassigned',
+        type,
+        entityType,
+        entityLabel: dbTask.entity_label || 'General Workspace',
+        entityUrl: undefined,
+        source,
+        dueDate,
+        createdAt: 'Just now',
+        updatedAt: 'Just now',
+      };
+
+      onTaskCreated(newTask);
+      onClose();
+    } catch (err) {
+      console.error('Error creating task:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

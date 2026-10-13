@@ -1,13 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { MOCK_CLIENT_WORKSPACES } from "@/data/mock-clients";
 import {
-  MOCK_KEYWORDS,
   WEXLEY_KEYWORD_KPIS,
   type KeywordItem,
   type OpportunityLevel,
@@ -24,6 +22,7 @@ import { KeywordDetailDrawer } from "./keyword-detail-drawer";
 import { KeywordResearchSheet } from "./keyword-research-sheet";
 import { KeywordEmptyState } from "./keyword-empty-state";
 import { KeywordClustersView } from "./keyword-clusters-view";
+import { useActiveClient } from "@/contexts/client-context";
 
 const INITIAL_FILTERS: FilterState = {
   search: "",
@@ -50,8 +49,6 @@ const INITIAL_COLUMNS: ColumnVisibilityState = {
   actions: true,
 };
 
-import { useActiveClient } from "@/contexts/client-context";
-
 interface KeywordsPageContentProps {
   initialKeywords?: KeywordItem[];
   initialKpis?: typeof WEXLEY_KEYWORD_KPIS;
@@ -62,16 +59,19 @@ export function KeywordsPageContent({
   initialKpis,
 }: KeywordsPageContentProps = {}) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { showToast } = useToast();
   const { activeClient } = useActiveClient();
 
-  const baseKeywords = initialKeywords !== undefined ? initialKeywords : MOCK_KEYWORDS;
-  const baseKpis = initialKpis || WEXLEY_KEYWORD_KPIS;
-
   // Active client context
   const clientName = activeClient?.name || "Wexley";
-  const clientId = activeClient?.id || "wexley";
+
+  // Keyword Universe & KPI state (loaded from Supabase)
+  const [keywords, setKeywords] = React.useState<KeywordItem[]>(
+    initialKeywords !== undefined ? initialKeywords : []
+  );
+  const [kpis, setKpis] = React.useState<typeof WEXLEY_KEYWORD_KPIS | undefined>(
+    initialKpis
+  );
 
   // Review simulation states (Normal, Loading, Empty, Error)
   const [simulationState, setSimulationState] = React.useState<
@@ -97,6 +97,58 @@ export function KeywordsPageContent({
   const [selectedKeyword, setSelectedKeyword] = React.useState<KeywordItem | null>(null);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [researchSheetOpen, setResearchSheetOpen] = React.useState(false);
+
+  // Fetch / refresh keywords from Supabase
+  const fetchKeywords = React.useCallback(
+    async (targetClientId?: string) => {
+      const cid = targetClientId || activeClient?.id;
+      if (!cid) return;
+
+      setIsRefreshing(true);
+      try {
+        const res = await fetch(
+          `/api/seo/keywords?clientId=${encodeURIComponent(cid)}&pageSize=100`
+        );
+        if (!res.ok) {
+          throw new Error("Failed to load keywords from database.");
+        }
+        const json = await res.json();
+        if (json?.ok && Array.isArray(json.data)) {
+          setKeywords(json.data);
+          if (json.kpis) {
+            setKpis(json.kpis);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to refresh keywords from Supabase:", err);
+        showToast({
+          title: "Refresh Error",
+          description: "Unable to retrieve the latest keywords from the database.",
+          type: "error",
+        });
+      } finally {
+        setIsRefreshing(false);
+      }
+    },
+    [activeClient?.id, showToast]
+  );
+
+  // Sync when active client changes
+  const lastClientIdRef = React.useRef<string | null>(activeClient?.id || null);
+  React.useEffect(() => {
+    if (
+      activeClient?.id &&
+      lastClientIdRef.current &&
+      lastClientIdRef.current !== activeClient.id
+    ) {
+      lastClientIdRef.current = activeClient.id;
+      setKeywords([]);
+      setCurrentPage(1);
+      fetchKeywords(activeClient.id);
+    } else if (activeClient?.id) {
+      lastClientIdRef.current = activeClient.id;
+    }
+  }, [activeClient?.id, fetchKeywords]);
 
   // Active filter count calculation
   const activeFilterCount = React.useMemo(() => {
@@ -154,16 +206,13 @@ export function KeywordsPageContent({
   };
 
   // Handle refresh action
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    setTimeout(() => {
-      setIsRefreshing(false);
-      showToast({
-        title: "Keywords Synchronized",
-        description: `Refreshed real-time rankings and search volume for ${clientName}.`,
-        type: "success",
-      });
-    }, 600);
+  const handleRefresh = async () => {
+    await fetchKeywords();
+    showToast({
+      title: "Keywords Synchronized",
+      description: `Refreshed real-time rankings and search volume for ${clientName}.`,
+      type: "success",
+    });
   };
 
   // Reset all filters
@@ -177,7 +226,7 @@ export function KeywordsPageContent({
   const filteredKeywords = React.useMemo(() => {
     if (simulationState === "empty") return [];
 
-    return baseKeywords.filter((item) => {
+    return keywords.filter((item) => {
       // 1. Search filter
       if (filters.search) {
         const q = filters.search.toLowerCase();
@@ -290,7 +339,7 @@ export function KeywordsPageContent({
 
       return sortOrder === "asc" ? comparison : -comparison;
     });
-  }, [filters, kpiFilter, sortField, sortOrder, simulationState]);
+  }, [filters, kpiFilter, sortField, sortOrder, simulationState, keywords]);
 
   // Paginated slice
   const paginatedKeywords = React.useMemo(() => {
@@ -362,7 +411,7 @@ export function KeywordsPageContent({
             </Button>
           </div>
         </div>
-      ) : simulationState === "empty" || baseKeywords.length === 0 ? (
+      ) : simulationState === "empty" || (simulationState !== "loading" && keywords.length === 0) ? (
         /* EMPTY STATE */
         <KeywordEmptyState
           clientName={clientName}
@@ -372,7 +421,7 @@ export function KeywordsPageContent({
         <>
           {/* SECTION 2 — KPI SUMMARY */}
           <KeywordsKpis
-            kpis={baseKpis}
+            kpis={kpis || WEXLEY_KEYWORD_KPIS}
             activeFilter={kpiFilter}
             onSelectKpi={handleSelectKpi}
           />
@@ -427,7 +476,7 @@ export function KeywordsPageContent({
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onSelectKeyword={(kwName) => {
-          const found = MOCK_KEYWORDS.find((k) => k.keyword.toLowerCase() === kwName.toLowerCase());
+          const found = keywords.find((k) => k.keyword.toLowerCase() === kwName.toLowerCase());
           if (found) {
             setSelectedKeyword(found);
           }
@@ -439,14 +488,30 @@ export function KeywordsPageContent({
       <KeywordResearchSheet
         open={researchSheetOpen}
         onClose={() => setResearchSheetOpen(false)}
+        clientId={activeClient?.id}
         clientName={clientName}
-        onResearchSuccess={(seed, count) => {
-          showToast({
-            title: "Keywords Imported",
-            description: `Imported ${count} new keyword opportunities for "${seed}".`,
-            type: "success",
-          });
-          setFilters((prev) => ({ ...prev, search: seed }));
+        onResearchSuccess={async (seed, status) => {
+          if (status === "completed" || status === "partial") {
+            await fetchKeywords();
+            showToast({
+              title: status === "completed" ? "Keywords Synchronized" : "Partial Results Saved",
+              description: `Refreshed stored keyword intelligence for "${seed}".`,
+              type: "success",
+            });
+            setFilters((prev) => ({ ...prev, search: seed }));
+          } else if (status === "no-data") {
+            showToast({
+              title: "No New Data",
+              description: `No new keyword opportunities were found for "${seed}". Existing keywords preserved.`,
+              type: "info",
+            });
+          } else {
+            showToast({
+              title: "Research Failed",
+              description: "Keyword research could not be completed. Existing keyword data remains available.",
+              type: "error",
+            });
+          }
         }}
       />
     </div>

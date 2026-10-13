@@ -1,0 +1,3821 @@
+[
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "agent_jobs_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "agent_run_id",
+        "constraint_name": "agent_jobs_agent_run_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "agent_runs"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "INSERT",
+        "policy_name": "agent_jobs_insert_accessible",
+        "qual": null,
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.can_write_client_data(client_id)"
+      },
+      {
+        "cmd": "SELECT",
+        "policy_name": "agent_jobs_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "agent_jobs",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "agent_runs_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "Users can view assigned client agent runs",
+        "qual": "has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "agent_runs",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "client_context_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "Users can view assigned client context",
+        "qual": "has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "client_context",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "client_integration_credentials_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "client_integration_credentials",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "client_integrations_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "client_integrations_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "client_integrations",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "client_invitations_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "invitations_select_admin",
+        "qual": "auth_private.can_manage_client_users(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "client_invitations",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "user_id",
+        "constraint_name": "client_members_profile_fkey",
+        "foreign_column": "id",
+        "foreign_table": "profiles"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "client_members_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "cm_select_membership",
+        "qual": "((user_id = ( SELECT auth.uid() AS uid)) OR auth_private.can_manage_client_users(client_id))",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "client_members",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "client_settings_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "Users can view assigned client settings",
+        "qual": "has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "client_settings",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": false,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "clients_select_accessible",
+        "qual": "auth_private.has_client_access(id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "clients",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "collections_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "collections_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "collections",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "competitor_id",
+        "constraint_name": "competitor_snapshots_competitor_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "competitors"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "competitor_snapshots_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "competitor_snapshots",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "competitors_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "competitors",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "keyword_id",
+        "constraint_name": "gsc_monthly_comparisons_keyword_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "keywords"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "gsc_monthly_comparisons_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "gsc_monthly_comparisons_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "gsc_monthly_comparisons",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "cluster_id",
+        "constraint_name": "keyword_cluster_members_cluster_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "keyword_clusters"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "keyword_cluster_members_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "keyword_id",
+        "constraint_name": "keyword_cluster_members_keyword_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "keywords"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "keyword_cluster_members",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "keyword_clusters_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "keyword_clusters",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "keyword_imports_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "source_id",
+        "constraint_name": "keyword_imports_source_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "keyword_sources"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "keyword_imports",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "keyword_metrics_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "keyword_id",
+        "constraint_name": "keyword_metrics_keyword_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "keywords"
+      },
+      {
+        "column_name": "source_id",
+        "constraint_name": "keyword_metrics_source_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "keyword_sources"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "keyword_metrics_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "keyword_metrics",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "collection_id",
+        "constraint_name": "keyword_product_mapping_collection_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "collections"
+      },
+      {
+        "column_name": "page_id",
+        "constraint_name": "keyword_product_mapping_page_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "pages"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "keyword_product_mapping_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "keyword_id",
+        "constraint_name": "keyword_product_mapping_keyword_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "keywords"
+      },
+      {
+        "column_name": "product_id",
+        "constraint_name": "keyword_product_mapping_product_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "products"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "keyword_product_mapping",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "keyword_sources_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "keyword_sources",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "keywords_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "source_id",
+        "constraint_name": "keywords_source_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "keyword_sources"
+      },
+      {
+        "column_name": "import_id",
+        "constraint_name": "keywords_import_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "keyword_imports"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "keywords_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "keywords",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "page_analytics_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "page_analytics_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "page_analytics",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "pages_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "pages_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "pages",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "products_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "UPDATE",
+        "policy_name": "Allow backend update products",
+        "qual": "true",
+        "roles": [
+          "service_role"
+        ],
+        "with_check": "true"
+      },
+      {
+        "cmd": "SELECT",
+        "policy_name": "products_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      },
+      {
+        "cmd": "INSERT",
+        "policy_name": "Allow backend insert products",
+        "qual": null,
+        "roles": [
+          "service_role"
+        ],
+        "with_check": "true"
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "products",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": false,
+    "policies": [
+      {
+        "cmd": "UPDATE",
+        "policy_name": "profiles_update_own",
+        "qual": "(( SELECT auth.uid() AS uid) = id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "(( SELECT auth.uid() AS uid) = id)"
+      },
+      {
+        "cmd": "SELECT",
+        "policy_name": "profiles_select_own_or_colleague",
+        "qual": "((id = ( SELECT auth.uid() AS uid)) OR (EXISTS ( SELECT 1\n   FROM client_members cm\n  WHERE ((cm.user_id = profiles.id) AND auth_private.has_client_access(cm.client_id)))))",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "profiles",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "product_id",
+        "constraint_name": "rankings_product_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "products"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "rankings_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "keyword_id",
+        "constraint_name": "rankings_keyword_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "keywords"
+      },
+      {
+        "column_name": "page_id",
+        "constraint_name": "rankings_page_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "pages"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "rankings_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "rankings",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "finding_id",
+        "constraint_name": "seo_actions_finding_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_findings"
+      },
+      {
+        "column_name": "executed_by",
+        "constraint_name": "seo_actions_executed_by_fkey",
+        "foreign_column": "id",
+        "foreign_table": "profiles"
+      },
+      {
+        "column_name": "agent_run_id",
+        "constraint_name": "seo_actions_agent_run_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "agent_runs"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_actions_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_actions_task_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_actions_task_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "task_id",
+        "constraint_name": "seo_actions_task_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "task_id",
+        "constraint_name": "seo_actions_task_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_actions_approval_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_approvals"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_actions_approval_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_approvals"
+      },
+      {
+        "column_name": "approval_id",
+        "constraint_name": "seo_actions_approval_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_approvals"
+      },
+      {
+        "column_name": "approval_id",
+        "constraint_name": "seo_actions_approval_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_approvals"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_actions_finding_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_findings"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_actions_finding_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_findings"
+      },
+      {
+        "column_name": "finding_id",
+        "constraint_name": "seo_actions_finding_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_findings"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_actions",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_api_cost_log_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_api_cost_log",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_approval_history_approval_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_approvals"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_approval_history_approval_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_approvals"
+      },
+      {
+        "column_name": "task_id",
+        "constraint_name": "seo_approval_history_task_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "task_id",
+        "constraint_name": "seo_approval_history_task_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_approval_history_task_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_approval_history_task_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "approval_id",
+        "constraint_name": "seo_approval_history_approval_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_approvals"
+      },
+      {
+        "column_name": "approval_id",
+        "constraint_name": "seo_approval_history_approval_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_approvals"
+      },
+      {
+        "column_name": "actor_user_id",
+        "constraint_name": "seo_approval_history_actor_user_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "profiles"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_approval_history_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "INSERT",
+        "policy_name": "seo_approval_history_insert_accessible",
+        "qual": null,
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.can_write_client_data(client_id)"
+      },
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_approval_history_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_approval_history",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_approvals_task_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "task_id",
+        "constraint_name": "seo_approvals_task_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "task_id",
+        "constraint_name": "seo_approvals_task_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "agent_run_id",
+        "constraint_name": "seo_approvals_agent_run_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "agent_runs"
+      },
+      {
+        "column_name": "reviewed_by",
+        "constraint_name": "seo_approvals_reviewed_by_fkey",
+        "foreign_column": "id",
+        "foreign_table": "profiles"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_approvals_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_approvals_task_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_tasks"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "UPDATE",
+        "policy_name": "seo_approvals_update_accessible",
+        "qual": "auth_private.can_write_client_data(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.can_write_client_data(client_id)"
+      },
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_approvals_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      },
+      {
+        "cmd": "INSERT",
+        "policy_name": "seo_approvals_insert_accessible",
+        "qual": null,
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.can_write_client_data(client_id)"
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_approvals",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "competitor_id",
+        "constraint_name": "seo_competitor_keyword_snapshots_competitor_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "seo_competitors"
+      },
+      {
+        "column_name": "snapshot_id",
+        "constraint_name": "seo_competitor_keyword_snapshots_snapshot_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "seo_competitor_snapshots"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_competitor_keyword_snapshots_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_competitor_keyword_snapshots_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_competitor_keyword_snapshots",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "keyword_id",
+        "constraint_name": "seo_competitor_keywords_keyword_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "seo_keyword_metrics"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_competitor_keywords_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_competitor_keywords_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      },
+      {
+        "cmd": "ALL",
+        "policy_name": "Service role has full access to competitor keywords",
+        "qual": "((( SELECT auth.jwt() AS jwt) ->> 'role'::text) = 'service_role'::text)",
+        "roles": [
+          "public"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_competitor_keywords",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_competitor_snapshots_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "competitor_id",
+        "constraint_name": "seo_competitor_snapshots_competitor_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "seo_competitors"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_competitor_snapshots_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_competitor_snapshots",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "competitor_id",
+        "constraint_name": "seo_competitor_urls_competitor_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "seo_competitors"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_competitor_urls_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_competitor_urls_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_competitor_urls",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_competitors_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_competitors_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      },
+      {
+        "cmd": "ALL",
+        "policy_name": "Service role has full access to competitors",
+        "qual": "((( SELECT auth.jwt() AS jwt) ->> 'role'::text) = 'service_role'::text)",
+        "roles": [
+          "public"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_competitors",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "competitor_id",
+        "constraint_name": "seo_findings_competitor_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "competitors"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_findings_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "agent_run_id",
+        "constraint_name": "seo_findings_agent_run_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "agent_runs"
+      },
+      {
+        "column_name": "reviewed_by",
+        "constraint_name": "seo_findings_reviewed_by_fkey",
+        "foreign_column": "id",
+        "foreign_table": "profiles"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_findings_product_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "products"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_findings_product_fk",
+        "foreign_column": "id",
+        "foreign_table": "products"
+      },
+      {
+        "column_name": "product_id",
+        "constraint_name": "seo_findings_product_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "products"
+      },
+      {
+        "column_name": "product_id",
+        "constraint_name": "seo_findings_product_fk",
+        "foreign_column": "id",
+        "foreign_table": "products"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_findings_collection_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "collections"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_findings_collection_fk",
+        "foreign_column": "id",
+        "foreign_table": "collections"
+      },
+      {
+        "column_name": "collection_id",
+        "constraint_name": "seo_findings_collection_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "collections"
+      },
+      {
+        "column_name": "collection_id",
+        "constraint_name": "seo_findings_collection_fk",
+        "foreign_column": "id",
+        "foreign_table": "collections"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_findings_page_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "pages"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_findings_page_fk",
+        "foreign_column": "id",
+        "foreign_table": "pages"
+      },
+      {
+        "column_name": "page_id",
+        "constraint_name": "seo_findings_page_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "pages"
+      },
+      {
+        "column_name": "page_id",
+        "constraint_name": "seo_findings_page_fk",
+        "foreign_column": "id",
+        "foreign_table": "pages"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_findings_keyword_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "keywords"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_findings_keyword_fk",
+        "foreign_column": "id",
+        "foreign_table": "keywords"
+      },
+      {
+        "column_name": "keyword_id",
+        "constraint_name": "seo_findings_keyword_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "keywords"
+      },
+      {
+        "column_name": "keyword_id",
+        "constraint_name": "seo_findings_keyword_fk",
+        "foreign_column": "id",
+        "foreign_table": "keywords"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_findings_competitor_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "competitors"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_findings_competitor_fk",
+        "foreign_column": "id",
+        "foreign_table": "competitors"
+      },
+      {
+        "column_name": "competitor_id",
+        "constraint_name": "seo_findings_competitor_fk",
+        "foreign_column": "id",
+        "foreign_table": "competitors"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_findings_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_findings",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_keyword_ideas_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_keyword_ideas",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_keyword_metrics_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "ALL",
+        "policy_name": "Service role has full access to keyword metrics",
+        "qual": "((( SELECT auth.jwt() AS jwt) ->> 'role'::text) = 'service_role'::text)",
+        "roles": [
+          "public"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_keyword_metrics",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_keyword_opportunities_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "keyword_id",
+        "constraint_name": "seo_keyword_opportunities_keyword_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "keywords"
+      },
+      {
+        "column_name": "cluster_id",
+        "constraint_name": "seo_keyword_opportunities_cluster_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "keyword_clusters"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_keyword_opportunities_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      },
+      {
+        "cmd": "ALL",
+        "policy_name": "Service role has full access to keyword opportunities",
+        "qual": "((( SELECT auth.jwt() AS jwt) ->> 'role'::text) = 'service_role'::text)",
+        "roles": [
+          "public"
+        ],
+        "with_check": "((( SELECT auth.jwt() AS jwt) ->> 'role'::text) = 'service_role'::text)"
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_keyword_opportunities",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_manager_conversations_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "UPDATE"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "INSERT",
+        "policy_name": "smc_insert_accessible",
+        "qual": null,
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.has_client_access(client_id)"
+      },
+      {
+        "cmd": "DELETE",
+        "policy_name": "smc_delete_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      },
+      {
+        "cmd": "SELECT",
+        "policy_name": "smc_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      },
+      {
+        "cmd": "UPDATE",
+        "policy_name": "smc_update_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.has_client_access(client_id)"
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_manager_conversations",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "conversation_id",
+        "constraint_name": "seo_manager_messages_conversation_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "seo_manager_conversations"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_manager_messages_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "UPDATE",
+        "policy_name": "smm_update_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.has_client_access(client_id)"
+      },
+      {
+        "cmd": "SELECT",
+        "policy_name": "smm_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      },
+      {
+        "cmd": "INSERT",
+        "policy_name": "smm_insert_accessible",
+        "qual": null,
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.has_client_access(client_id)"
+      },
+      {
+        "cmd": "DELETE",
+        "policy_name": "smm_delete_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_manager_messages",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_manager_notifications_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_notifications_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_manager_notifications",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_manager_requests_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "user_id",
+        "constraint_name": "seo_manager_requests_user_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "profiles"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_manager_requests",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_notification_user_states_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "notification_id",
+        "constraint_name": "seo_notification_user_states_notification_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "seo_manager_notifications"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "UPDATE",
+        "policy_name": "user_notif_states_update",
+        "qual": "((user_id = ( SELECT auth.uid() AS uid)) AND auth_private.has_client_access(client_id))",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      },
+      {
+        "cmd": "SELECT",
+        "policy_name": "user_notif_states_select",
+        "qual": "((user_id = ( SELECT auth.uid() AS uid)) AND auth_private.has_client_access(client_id))",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      },
+      {
+        "cmd": "INSERT",
+        "policy_name": "user_notif_states_insert",
+        "qual": null,
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "((user_id = ( SELECT auth.uid() AS uid)) AND auth_private.has_client_access(client_id))"
+      },
+      {
+        "cmd": "DELETE",
+        "policy_name": "user_notif_states_delete",
+        "qual": "((user_id = ( SELECT auth.uid() AS uid)) AND auth_private.has_client_access(client_id))",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_notification_user_states",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_opportunities_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "INSERT",
+        "policy_name": "seo_opportunities_insert_accessible",
+        "qual": null,
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.can_write_client_data(client_id)"
+      },
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_opportunities_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      },
+      {
+        "cmd": "UPDATE",
+        "policy_name": "seo_opportunities_update_accessible",
+        "qual": "auth_private.can_write_client_data(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.can_write_client_data(client_id)"
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_opportunities",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_paa_questions_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_paa_questions",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_rankings_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_rankings_keyword_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "keywords"
+      },
+      {
+        "column_name": "keyword_id",
+        "constraint_name": "seo_rankings_keyword_fk",
+        "foreign_column": "id",
+        "foreign_table": "keywords"
+      },
+      {
+        "column_name": "keyword_id",
+        "constraint_name": "seo_rankings_keyword_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "keywords"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_rankings_keyword_fk",
+        "foreign_column": "id",
+        "foreign_table": "keywords"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "ALL",
+        "policy_name": "Service role has full access to rank snapshots",
+        "qual": "((( SELECT auth.jwt() AS jwt) ->> 'role'::text) = 'service_role'::text)",
+        "roles": [
+          "public"
+        ],
+        "with_check": "((( SELECT auth.jwt() AS jwt) ->> 'role'::text) = 'service_role'::text)"
+      },
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_rankings_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_rankings",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_reports_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_reports_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_reports",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_serp_related_searches_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_serp_related_searches",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_serp_results_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "keyword_id",
+        "constraint_name": "seo_serp_results_keyword_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "seo_keyword_metrics"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "ALL",
+        "policy_name": "Service role has full access to SERP results",
+        "qual": "((( SELECT auth.jwt() AS jwt) ->> 'role'::text) = 'service_role'::text)",
+        "roles": [
+          "public"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_serp_results",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "actor_user_id",
+        "constraint_name": "seo_task_history_actor_user_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "profiles"
+      },
+      {
+        "column_name": "task_id",
+        "constraint_name": "seo_task_history_task_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "task_id",
+        "constraint_name": "seo_task_history_task_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_task_history_task_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_tasks"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_task_history_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_task_history_task_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_tasks"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "INSERT",
+        "policy_name": "seo_task_history_insert_accessible",
+        "qual": null,
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.can_write_client_data(client_id)"
+      },
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_task_history_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_task_history",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_tasks_finding_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_findings"
+      },
+      {
+        "column_name": "agent_run_id",
+        "constraint_name": "seo_tasks_agent_run_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "agent_runs"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_tasks_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      },
+      {
+        "column_name": "assigned_by",
+        "constraint_name": "seo_tasks_assigned_by_fkey",
+        "foreign_column": "id",
+        "foreign_table": "profiles"
+      },
+      {
+        "column_name": "assigned_to",
+        "constraint_name": "seo_tasks_assigned_to_fkey",
+        "foreign_column": "id",
+        "foreign_table": "profiles"
+      },
+      {
+        "column_name": "finding_id",
+        "constraint_name": "seo_tasks_finding_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_findings"
+      },
+      {
+        "column_name": "finding_id",
+        "constraint_name": "seo_tasks_finding_fk",
+        "foreign_column": "client_id",
+        "foreign_table": "seo_findings"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "seo_tasks_finding_fk",
+        "foreign_column": "id",
+        "foreign_table": "seo_findings"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "seo_tasks_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      },
+      {
+        "cmd": "INSERT",
+        "policy_name": "seo_tasks_insert_accessible",
+        "qual": null,
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.can_write_client_data(client_id)"
+      },
+      {
+        "cmd": "UPDATE",
+        "policy_name": "seo_tasks_update_accessible",
+        "qual": "auth_private.can_write_client_data(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": "auth_private.can_write_client_data(client_id)"
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "seo_tasks",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "shopify_oauth_states_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "DELETE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "shopify_oauth_states",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "agent_run_id",
+        "constraint_name": "sync_runs_agent_run_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "agent_runs"
+      },
+      {
+        "column_name": "client_id",
+        "constraint_name": "sync_runs_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "UPDATE"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "INSERT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "sync_runs_select_accessible",
+        "qual": "auth_private.has_client_access(client_id)",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "sync_runs",
+    "table_schema": "public"
+  },
+  {
+    "foreign_keys": [
+      {
+        "column_name": "client_id",
+        "constraint_name": "workflow_errors_client_id_fkey",
+        "foreign_column": "id",
+        "foreign_table": "clients"
+      }
+    ],
+    "grants": [
+      {
+        "grantee": "authenticated",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "SELECT"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRIGGER"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "REFERENCES"
+      },
+      {
+        "grantee": "service_role",
+        "privilege_type": "TRUNCATE"
+      },
+      {
+        "grantee": "authenticated",
+        "privilege_type": "TRIGGER"
+      }
+    ],
+    "has_client_id": true,
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "policy_name": "Users can view assigned workflow errors",
+        "qual": "((client_id IS NOT NULL) AND has_client_access(client_id))",
+        "roles": [
+          "authenticated"
+        ],
+        "with_check": null
+      }
+    ],
+    "rls_enabled": true,
+    "rls_forced": false,
+    "table_name": "workflow_errors",
+    "table_schema": "public"
+  }
+]

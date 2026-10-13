@@ -51,7 +51,7 @@ export function ChangeEvidenceBadge({
           )}
         >
           {showDot && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
-          <span>Sitemap Signal</span>
+          <span>Sitemap Modification Signal</span>
         </span>
       );
 
@@ -64,11 +64,22 @@ export function ChangeEvidenceBadge({
           )}
         >
           {showDot && <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />}
-          <span>Baseline</span>
+          <span>Baseline Inventory</span>
         </span>
       );
 
+    case 'unknown':
     default:
-      return null;
+      return (
+        <span
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium border border-slate-600/25 bg-slate-600/10 text-slate-400 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400',
+            className
+          )}
+        >
+          {showDot && <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />}
+          <span>Unknown Evidence</span>
+        </span>
+      );
   }
 }

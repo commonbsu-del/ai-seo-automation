@@ -289,6 +289,106 @@ export type Database = {
           },
         ]
       }
+      client_integration_credentials: {
+        Row: {
+          auth_mode: string
+          client_id: string
+          client_id_key: string | null
+          created_at: string
+          encrypted_access_token: string | null
+          encrypted_client_secret: string | null
+          encrypted_refresh_token: string | null
+          id: string
+          provider: string
+          refresh_locked_until: string | null
+          scopes: string[] | null
+          store_domain: string
+          token_expires_at: string | null
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          auth_mode: string
+          client_id: string
+          client_id_key?: string | null
+          created_at?: string
+          encrypted_access_token?: string | null
+          encrypted_client_secret?: string | null
+          encrypted_refresh_token?: string | null
+          id?: string
+          provider?: string
+          refresh_locked_until?: string | null
+          scopes?: string[] | null
+          store_domain: string
+          token_expires_at?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          auth_mode?: string
+          client_id?: string
+          client_id_key?: string | null
+          created_at?: string
+          encrypted_access_token?: string | null
+          encrypted_client_secret?: string | null
+          encrypted_refresh_token?: string | null
+          id?: string
+          provider?: string
+          refresh_locked_until?: string | null
+          scopes?: string[] | null
+          store_domain?: string
+          token_expires_at?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_integration_credentials_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shopify_oauth_states: {
+        Row: {
+          client_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          state: string
+          store_domain: string
+          used: boolean
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          state: string
+          store_domain: string
+          used?: boolean
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          state?: string
+          store_domain?: string
+          used?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shopify_oauth_states_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_invitations: {
         Row: {
           accepted_at: string | null
@@ -367,6 +467,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_members_profile_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2855,11 +2962,166 @@ export type Database = {
           },
         ]
       }
+      seo_opportunities: {
+        Row: {
+          client_id: string
+          competitor_id: string | null
+          confidence: number | null
+          created_at: string
+          description: string | null
+          evidence: Json
+          fingerprint: string | null
+          id: string
+          impact: string | null
+          keyword: string | null
+          opportunity_type: string
+          priority: string
+          product_id: string | null
+          source_agent: string | null
+          status: string
+          title: string
+          updated_at: string
+          url: string | null
+        }
+        Insert: {
+          client_id: string
+          competitor_id?: string | null
+          confidence?: number | null
+          created_at?: string
+          description?: string | null
+          evidence?: Json
+          fingerprint?: string | null
+          id?: string
+          impact?: string | null
+          keyword?: string | null
+          opportunity_type?: string
+          priority?: string
+          product_id?: string | null
+          source_agent?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          client_id?: string
+          competitor_id?: string | null
+          confidence?: number | null
+          created_at?: string
+          description?: string | null
+          evidence?: Json
+          fingerprint?: string | null
+          id?: string
+          impact?: string | null
+          keyword?: string | null
+          opportunity_type?: string
+          priority?: string
+          product_id?: string | null
+          source_agent?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seo_opportunities_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seo_manager_conversations: {
+        Row: {
+          client_id: string
+          created_at: string
+          id: string
+          title: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          id?: string
+          title: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seo_manager_conversations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seo_manager_messages: {
+        Row: {
+          client_id: string
+          content: string
+          conversation_id: string
+          created_at: string
+          id: string
+          role: string
+          status: string
+          structured_response: Json | null
+        }
+        Insert: {
+          client_id: string
+          content: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          role: string
+          status?: string
+          structured_response?: Json | null
+        }
+        Update: {
+          client_id?: string
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          role?: string
+          status?: string
+          structured_response?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seo_manager_messages_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seo_manager_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "seo_manager_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       seo_manager_notifications: {
         Row: {
           client_id: string
           created_at: string
           detected_at: string
+          dismissed_at: string | null
           entity_label: string | null
           entity_type: string | null
           entity_url: string | null
@@ -2869,6 +3131,8 @@ export type Database = {
           notification_type: string
           priority: string
           read_at: string | null
+          related_entity_id: string | null
+          severity: string | null
           source_agent: string
           status: string
           summary: string | null
@@ -2879,6 +3143,7 @@ export type Database = {
           client_id: string
           created_at?: string
           detected_at?: string
+          dismissed_at?: string | null
           entity_label?: string | null
           entity_type?: string | null
           entity_url?: string | null
@@ -2888,6 +3153,8 @@ export type Database = {
           notification_type: string
           priority?: string
           read_at?: string | null
+          related_entity_id?: string | null
+          severity?: string | null
           source_agent: string
           status?: string
           summary?: string | null
@@ -2898,6 +3165,7 @@ export type Database = {
           client_id?: string
           created_at?: string
           detected_at?: string
+          dismissed_at?: string | null
           entity_label?: string | null
           entity_type?: string | null
           entity_url?: string | null
@@ -2907,6 +3175,8 @@ export type Database = {
           notification_type?: string
           priority?: string
           read_at?: string | null
+          related_entity_id?: string | null
+          severity?: string | null
           source_agent?: string
           status?: string
           summary?: string | null
@@ -2919,6 +3189,60 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seo_notification_user_states: {
+        Row: {
+          client_id: string
+          created_at: string
+          dismissed_at: string | null
+          id: string
+          is_dismissed: boolean
+          is_read: boolean
+          notification_id: string
+          read_at: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          dismissed_at?: string | null
+          id?: string
+          is_dismissed?: boolean
+          is_read?: boolean
+          notification_id: string
+          read_at?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          dismissed_at?: string | null
+          id?: string
+          is_dismissed?: boolean
+          is_read?: boolean
+          notification_id?: string
+          read_at?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seo_notification_user_states_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seo_notification_user_states_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "seo_manager_notifications"
             referencedColumns: ["id"]
           },
         ]
@@ -3459,7 +3783,7 @@ export type Database = {
           escalated_at: string | null
           escalation_reason: string | null
           evidence: Json
-          finding_id: string
+          finding_id: string | null
           id: string
           last_agent_attempt_at: string | null
           last_agent_error: string | null
@@ -3502,7 +3826,7 @@ export type Database = {
           escalated_at?: string | null
           escalation_reason?: string | null
           evidence?: Json
-          finding_id: string
+          finding_id?: string | null
           id?: string
           last_agent_attempt_at?: string | null
           last_agent_error?: string | null
@@ -3545,7 +3869,7 @@ export type Database = {
           escalated_at?: string | null
           escalation_reason?: string | null
           evidence?: Json
-          finding_id?: string
+          finding_id?: string | null
           id?: string
           last_agent_attempt_at?: string | null
           last_agent_error?: string | null

@@ -69,6 +69,8 @@ export interface RankingItem {
     "1Y": RankingHistoryPoint[];
   };
   serpSnapshot?: SerpSnapshotData;
+  source?: "seo11_live" | "gsc_fallback";
+  historySource?: "seo11_live" | "gsc_fallback";
 }
 
 export interface RankingsKPIs {

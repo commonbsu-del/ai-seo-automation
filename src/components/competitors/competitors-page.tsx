@@ -1,14 +1,10 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
-import { MOCK_CLIENT_WORKSPACES } from '@/data/mock-clients';
-import {
-  MOCK_COMPETITORS,
-  WEXLEY_COMPETITORS_KPIS,
-  type CompetitorItem,
-} from '@/data/mock-competitors';
+import type { CompetitorItem } from '@/data/mock-competitors';
+import { useActiveClient } from '@/contexts/client-context';
 import { CompetitorsHeader } from './competitors-header';
 import {
   CompetitorsSummary,
@@ -46,8 +42,6 @@ const INITIAL_COLUMNS: CompetitorsColumnVisibilityState = {
   actions: true,
 };
 
-import { useActiveClient } from '@/contexts/client-context';
-
 interface CompetitorsPageContentProps {
   initialCompetitors?: CompetitorItem[];
 }
@@ -56,17 +50,14 @@ export function CompetitorsPageContent({
   initialCompetitors,
 }: CompetitorsPageContentProps = {}) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { showToast } = useToast();
   const { activeClient } = useActiveClient();
 
-  // Dynamic client detection
-  const clientName = activeClient?.name || 'Wexley';
-  const clientId = activeClient?.id || 'wexley';
+  const clientName = activeClient?.name || 'Workspace';
 
-  // Local state for competitors list
+  // Competitors list state initialized from server prop
   const [competitors, setCompetitors] = React.useState<CompetitorItem[]>(
-    initialCompetitors !== undefined ? initialCompetitors : MOCK_COMPETITORS
+    initialCompetitors ?? []
   );
   const [filters, setFilters] = React.useState<CompetitorsFilterState>(INITIAL_FILTERS);
   const [summaryFilter, setSummaryFilter] = React.useState<CompetitorSummaryFilter>('all');
@@ -81,6 +72,40 @@ export function CompetitorsPageContent({
   // Sheets
   const [addSheetOpen, setAddSheetOpen] = React.useState(false);
   const [refreshTarget, setRefreshTarget] = React.useState<CompetitorItem | null>(null);
+
+  // Re-fetch competitors strictly from Supabase
+  const fetchCompetitors = React.useCallback(
+    async (targetClientId?: string) => {
+      const cid = targetClientId || activeClient?.id;
+      if (!cid) return;
+
+      try {
+        const res = await fetch(`/api/seo/competitors?clientId=${encodeURIComponent(cid)}&pageSize=100`);
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.ok && Array.isArray(json.data)) {
+            setCompetitors(json.data);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to reload competitors from Supabase:', err);
+      }
+    },
+    [activeClient?.id]
+  );
+
+  // Client switching: clear and re-fetch for new client
+  const lastClientIdRef = React.useRef<string | null>(activeClient?.id || null);
+  React.useEffect(() => {
+    if (activeClient?.id && lastClientIdRef.current && lastClientIdRef.current !== activeClient.id) {
+      lastClientIdRef.current = activeClient.id;
+      setCompetitors([]);
+      setCurrentPage(1);
+      fetchCompetitors(activeClient.id);
+    } else if (activeClient?.id && !lastClientIdRef.current) {
+      lastClientIdRef.current = activeClient.id;
+    }
+  }, [activeClient?.id, fetchCompetitors]);
 
   // Active filter count
   const activeFilterCount = React.useMemo(() => {
@@ -101,7 +126,6 @@ export function CompetitorsPageContent({
     if (f === 'all') {
       setFilters(INITIAL_FILTERS);
     } else if (f === 'gaps') {
-      // Filter competitors with substantial keyword gaps (> 5)
       setFilters((prev) => ({ ...prev, activity: 'all' }));
     } else if (f === 'changes') {
       setFilters((prev) => ({ ...prev, activity: 'changes' }));
@@ -125,10 +149,9 @@ export function CompetitorsPageContent({
     setCurrentPage(1);
   };
 
-  // Actions
   const handleAskManager = (item: CompetitorItem) => {
     const prompt = encodeURIComponent(
-      `Analyze competitor ${item.name} (${item.domain}) and explain the most important SEO threats and keyword gaps for Wexley.`
+      `Analyze competitor ${item.name} (${item.domain}) and explain the most important SEO threats and keyword gaps for ${clientName}.`
     );
     router.push(`/manager?q=${prompt}`);
   };
@@ -141,8 +164,8 @@ export function CompetitorsPageContent({
     });
   };
 
-  const handleAddCompetitor = (newCompetitor: CompetitorItem) => {
-    setCompetitors((prev) => [newCompetitor, ...prev]);
+  const handleAddCompetitor = () => {
+    fetchCompetitors();
   };
 
   // Filtered & Sorted
@@ -151,9 +174,9 @@ export function CompetitorsPageContent({
 
     // Summary strip quick filter
     if (summaryFilter === 'gaps') {
-      result = result.filter((c) => c.keywordGaps >= 8);
+      result = result.filter((c) => c.keywordGaps >= 5);
     } else if (summaryFilter === 'threats') {
-      result = result.filter((c) => c.top3 >= 20 || c.top10 >= 40);
+      result = result.filter((c) => c.top3 >= 5 || c.top10 >= 10);
     }
 
     // Search filter
@@ -201,7 +224,7 @@ export function CompetitorsPageContent({
           comparison = a.keywordGaps - b.keywordGaps;
           break;
         case 'lastChecked':
-          comparison = a.lastCheckedAt.localeCompare(b.lastCheckedAt);
+          comparison = (a.lastCheckedAt || '').localeCompare(b.lastCheckedAt || '');
           break;
         default:
           comparison = 0;
@@ -212,56 +235,54 @@ export function CompetitorsPageContent({
     return result;
   }, [competitors, filters, summaryFilter, sortField, sortOrder]);
 
+  // Pagination slice
   const totalItems = filteredAndSortedCompetitors.length;
   const paginatedCompetitors = React.useMemo(() => {
-    const startIndex = (currentPage - 1) * pageSize;
-    return filteredAndSortedCompetitors.slice(startIndex, startIndex + pageSize);
+    const start = (currentPage - 1) * pageSize;
+    return filteredAndSortedCompetitors.slice(start, start + pageSize);
   }, [filteredAndSortedCompetitors, currentPage, pageSize]);
 
   return (
-    <div className="space-y-3.5 pb-12">
+    <div className="space-y-4 pb-12">
       {/* 1. Page Header */}
       <CompetitorsHeader
         clientName={clientName}
-        lastUpdated="Today, 10:45 AM"
         onOpenAddCompetitor={() => setAddSheetOpen(true)}
         totalCompetitors={competitors.length}
       />
 
-      {/* 2. Compact Summary */}
+      {/* 2. Summary Metric Cards */}
       <CompetitorsSummary
         totalCompetitors={competitors.length}
-        totalKeywordGaps={WEXLEY_COMPETITORS_KPIS.totalKeywordGaps}
-        importantChanges={WEXLEY_COMPETITORS_KPIS.importantChanges}
-        rankingThreats={WEXLEY_COMPETITORS_KPIS.rankingThreats}
+        totalKeywordGaps={competitors.reduce((acc, c) => acc + c.keywordGaps, 0)}
+        importantChanges={competitors.reduce((acc, c) => acc + c.recentChanges, 0)}
+        rankingThreats={competitors.filter((c) => c.keywordGaps > 5 || c.top3 > 10).length}
         activeFilter={summaryFilter}
         onFilterChange={handleSummaryFilterChange}
       />
 
-      {/* 3. Unified Single Horizontal Toolbar */}
+      {/* 3. Toolbar */}
       <CompetitorsToolbar
         filters={filters}
-        onFilterChange={(newFilters) => {
+        onFilterChange={(newFilters: CompetitorsFilterState) => {
           setFilters(newFilters);
           setCurrentPage(1);
         }}
-        onResetFilters={handleResetFilters}
         columnVisibility={columns}
-        onToggleColumn={(col) =>
-          setColumns((prev) => ({ ...prev, [col]: !prev[col] }))
-        }
+        onToggleColumn={(col) => setColumns((prev) => ({ ...prev, [col]: !prev[col] }))}
         activeFilterCount={activeFilterCount}
         totalFilteredCount={totalItems}
+        onResetFilters={handleResetFilters}
       />
 
-      {/* 4. Competitor Table */}
+      {/* 4. Table */}
       <CompetitorsTable
         items={paginatedCompetitors}
         columns={columns}
         sortField={sortField}
         sortOrder={sortOrder}
         onSort={handleSort}
-        onRefreshAnalysis={(item) => setRefreshTarget(item)}
+        onRefreshAnalysis={(comp: CompetitorItem) => setRefreshTarget(comp)}
         onAskManager={handleAskManager}
         onCreateTask={handleCreateTask}
         onResetFilters={handleResetFilters}
@@ -269,7 +290,7 @@ export function CompetitorsPageContent({
         pageSize={pageSize}
         totalItems={totalItems}
         onPageChange={setCurrentPage}
-        onPageSizeChange={(newSize) => {
+        onPageSizeChange={(newSize: number) => {
           setPageSize(newSize);
           setCurrentPage(1);
         }}
@@ -286,14 +307,11 @@ export function CompetitorsPageContent({
       {refreshTarget && (
         <RefreshCompetitorSheet
           open={Boolean(refreshTarget)}
+          competitor={refreshTarget}
           competitorName={refreshTarget.name}
           onClose={() => setRefreshTarget(null)}
           onRefreshComplete={() => {
-            setCompetitors((prev) =>
-              prev.map((c) =>
-                c.id === refreshTarget.id ? { ...c, lastCheckedAt: 'Just now' } : c
-              )
-            );
+            fetchCompetitors();
           }}
         />
       )}

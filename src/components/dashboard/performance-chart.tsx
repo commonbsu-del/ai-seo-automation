@@ -34,6 +34,13 @@ export interface PerformanceChartProps {
     "30 Days": DailyPerformancePoint[];
     "3 Months": DailyPerformancePoint[];
   };
+  kpis?: {
+    clicks: { value: string; change: string; comparisonText: string };
+    impressions: { value: string; change: string; comparisonText: string };
+    users: { value: string; change: string; comparisonText: string };
+    averagePosition: { value: string; change: string; comparisonText: string };
+    conversions: { value: string; change: string; comparisonText: string };
+  };
   className?: string;
 }
 
@@ -86,7 +93,7 @@ const METRIC_CONFIG: Record<
 
 const emptySubscribe = () => () => {};
 
-export const PerformanceChart: React.FC<PerformanceChartProps> = ({ data, className }) => {
+export const PerformanceChart: React.FC<PerformanceChartProps> = ({ data, kpis, className }) => {
   const [selectedMetric, setSelectedMetric] = React.useState<MetricTab>("clicks");
   const [selectedRange, setSelectedRange] = React.useState<TimeRange>("30 Days");
   const [isCustomDateOpen, setIsCustomDateOpen] = React.useState(false);
@@ -99,13 +106,14 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ data, classN
   // Resolve dataset
   const activeDataset: DailyPerformancePoint[] = React.useMemo(() => {
     if (selectedRange === "Custom" || selectedRange === "30 Days") {
-      return data["30 Days"];
+      return data["30 Days"] || [];
     }
-    return data[selectedRange] || data["30 Days"];
+    return data[selectedRange] || data["30 Days"] || [];
   }, [data, selectedRange]);
 
   // Compute stats for the current view
   const currentTotal = React.useMemo(() => {
+    if (activeDataset.length === 0) return "—";
     if (selectedMetric === "position") {
       const avg =
         activeDataset.reduce((acc, curr) => acc + curr.position, 0) /
@@ -173,6 +181,24 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ data, classN
             const config = METRIC_CONFIG[tab];
             const isActive = selectedMetric === tab;
 
+            const tabValue =
+              tab === "position"
+                ? kpis?.averagePosition?.value ?? currentTotal
+                : tab === "clicks"
+                ? kpis?.clicks?.value ?? currentTotal
+                : tab === "impressions"
+                ? kpis?.impressions?.value ?? currentTotal
+                : kpis?.users?.value ?? currentTotal;
+
+            const tabChange =
+              tab === "position"
+                ? kpis?.averagePosition?.change ?? "—"
+                : tab === "clicks"
+                ? kpis?.clicks?.change ?? "—"
+                : tab === "impressions"
+                ? kpis?.impressions?.change ?? "—"
+                : kpis?.users?.change ?? "—";
+
             return (
               <button
                 key={tab}
@@ -194,10 +220,10 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ data, classN
                     isActive ? "text-blue-700 dark:text-blue-400" : "text-slate-900 dark:text-white"
                   )}
                 >
-                  {tab === "position" ? "#12.4" : tab === "clicks" ? "1,842" : tab === "impressions" ? "94.3K" : "3,120"}
+                  {tabValue}
                 </span>
                 <span className="text-[10px] text-slate-400 mt-1">
-                  {tab === "position" ? "↑ 1.7 improved" : "+12.4% vs prev"}
+                  {tabChange}
                 </span>
               </button>
             );
@@ -228,6 +254,12 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ data, classN
 
           <div className="h-64 w-full">
             {mounted ? (
+              activeDataset.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center text-center p-6 text-slate-400">
+                  <p className="text-xs font-medium">No performance data points recorded for this range.</p>
+                  <p className="text-[11px] text-slate-400 mt-1">Connect search data feeds to visualize daily performance curves.</p>
+                </div>
+              ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
                   data={activeDataset}
@@ -292,6 +324,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ data, classN
                   />
                 </AreaChart>
               </ResponsiveContainer>
+              )
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-slate-100/50 rounded-lg animate-pulse dark:bg-slate-800/40">
                 <span className="text-xs text-slate-400">Loading chart telemetry...</span>

@@ -24,7 +24,7 @@ export const RankingHealthPanel: React.FC<RankingHealthPanelProps> = ({ data, cl
             </CardTitle>
             <span className="flex items-center gap-1 font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded">
               <ArrowUp className="h-3 w-3" />
-              <span>+{data.improved - data.declined} Net</span>
+              <span>{data.improved - data.declined >= 0 ? `+${data.improved - data.declined}` : `${data.improved - data.declined}`} Net</span>
             </span>
           </div>
           <CardDescription className="text-xs text-slate-500 mt-0.5">

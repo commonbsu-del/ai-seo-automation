@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, AlertCircle } from 'lucide-react';
+import { getCurrentClient } from '@/lib/auth/client-access';
+import { getTaskDetail } from '@/lib/data/tasks';
 import { getTaskDetailById } from '@/data/mock-tasks';
 import { TaskDetailPage } from '@/components/tasks/task-detail-page';
 
@@ -11,7 +13,8 @@ interface TaskPageProps {
 
 export async function generateMetadata({ params }: TaskPageProps): Promise<Metadata> {
   const { id } = await params;
-  const detail = getTaskDetailById(id);
+  const activeClient = await getCurrentClient();
+  const detail = activeClient ? await getTaskDetail(activeClient.id, id) : getTaskDetailById(id);
   const title = detail ? detail.task.title : 'Task Detail';
 
   return {
@@ -22,7 +25,8 @@ export async function generateMetadata({ params }: TaskPageProps): Promise<Metad
 
 export default async function TaskDetailPageWrapper({ params }: TaskPageProps) {
   const { id } = await params;
-  const detailData = getTaskDetailById(id);
+  const activeClient = await getCurrentClient();
+  const detailData = activeClient ? await getTaskDetail(activeClient.id, id) : getTaskDetailById(id);
 
   if (!detailData) {
     return (

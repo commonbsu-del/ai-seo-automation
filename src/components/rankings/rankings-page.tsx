@@ -1,17 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
-import { MOCK_CLIENT_WORKSPACES } from '@/data/mock-clients';
-import {
-  MOCK_RANKINGS,
-  WEXLEY_RANKINGS_KPIS,
-  WEXLEY_RANKING_DISTRIBUTION,
-  type RankingItem,
-} from '@/data/mock-rankings';
+import type { RankingItem } from '@/data/mock-rankings';
 import { RankingsHeader } from './rankings-header';
 import { RankingsKpis, type KpiRankFilter } from './rankings-kpis';
 import { RankingDistribution } from './ranking-distribution';
@@ -66,15 +60,15 @@ export function RankingsPageContent({
   initialDistribution,
 }: RankingsPageContentProps = {}) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { showToast } = useToast();
   const { activeClient } = useActiveClient();
 
-  const baseRankings = initialRankings !== undefined ? initialRankings : MOCK_RANKINGS;
+  const baseRankings = initialRankings !== undefined ? initialRankings : [];
+  const [rankings, setRankings] = React.useState<RankingItem[]>(baseRankings);
+  const [isRefreshing, setIsRefreshing] = React.useState(false);
 
   // Client context
   const clientName = activeClient?.name || 'Wexley';
-  const clientId = activeClient?.id || 'wexley';
 
   // Simulation states (Normal, Loading, Empty, Error)
   const [simulationState, setSimulationState] = React.useState<
@@ -98,6 +92,50 @@ export function RankingsPageContent({
   const [refreshDialogOpen, setRefreshDialogOpen] = React.useState(false);
   const [selectedRow, setSelectedRow] = React.useState<RankingItem | null>(null);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+
+  // Fetch / refresh rankings strictly from Supabase
+  const fetchRankings = React.useCallback(
+    async (targetClientId?: string) => {
+      const cid = targetClientId || activeClient?.id;
+      if (!cid) return;
+
+      setIsRefreshing(true);
+      try {
+        const res = await fetch(
+          `/api/seo/rankings?clientId=${encodeURIComponent(cid)}&pageSize=100`
+        );
+        if (!res.ok) {
+          throw new Error('Failed to load rankings from database.');
+        }
+        const json = await res.json();
+        if (json?.ok && Array.isArray(json.data)) {
+          setRankings(json.data);
+          setLastChecked('Just now');
+        }
+      } catch (err) {
+        console.error('Failed to retrieve rankings from Supabase:', err);
+      } finally {
+        setIsRefreshing(false);
+      }
+    },
+    [activeClient?.id]
+  );
+
+  // Client switching: clear old client rankings, drawer, and load new client
+  const lastClientIdRef = React.useRef<string | null>(activeClient?.id || null);
+  React.useEffect(() => {
+    if (
+      activeClient?.id &&
+      lastClientIdRef.current &&
+      lastClientIdRef.current !== activeClient.id
+    ) {
+      lastClientIdRef.current = activeClient.id;
+      setRankings([]);
+      setSelectedRow(null);
+      setDrawerOpen(false);
+      fetchRankings(activeClient.id);
+    }
+  }, [activeClient?.id, fetchRankings]);
 
   // Active filter count calculation
   const activeFilterCount = React.useMemo(() => {
@@ -216,16 +254,19 @@ export function RankingsPageContent({
     setCurrentPage(1);
   };
 
-  const handleRefreshComplete = () => {
-    setLastChecked('Just now');
+  const handleRefreshComplete = (status: "completed" | "partial" | "failed" | "no-data") => {
+    if (status === "completed" || status === "partial") {
+      fetchRankings(activeClient?.id);
+      setLastChecked("Just now");
+    }
   };
 
-  // Calculate dynamic KPIs from base data if not supplied
+  // Calculate dynamic KPIs from state data if not supplied
   const calculatedKpis = React.useMemo(() => {
     if (initialKpis) return initialKpis;
-    const tracked = baseRankings.length;
+    const tracked = rankings.length;
     let top3 = 0, top10 = 0, top20 = 0, improved = 0, declined = 0, newCount = 0, droppedOut = 0;
-    baseRankings.forEach((r) => {
+    rankings.forEach((r) => {
       if (r.currentPosition !== null && r.currentPosition <= 3) top3++;
       if (r.currentPosition !== null && r.currentPosition <= 10) top10++;
       if (r.currentPosition !== null && r.currentPosition <= 20) top20++;
@@ -235,13 +276,13 @@ export function RankingsPageContent({
       if (r.movementType === 'dropped_out') droppedOut++;
     });
     return { tracked, top3, top10, top20, improved, declined, newCount, droppedOut };
-  }, [baseRankings, initialKpis]);
+  }, [rankings, initialKpis]);
 
-  // Calculate dynamic Distribution from base data if not supplied
+  // Calculate dynamic Distribution from state data if not supplied
   const calculatedDistribution = React.useMemo(() => {
     if (initialDistribution) return initialDistribution;
     let top3 = 0, pos4_10 = 0, pos11_20 = 0, pos21_50 = 0, pos51_100 = 0, notRanking = 0;
-    baseRankings.forEach((r) => {
+    rankings.forEach((r) => {
       if (r.currentPosition === null) notRanking++;
       else if (r.currentPosition <= 3) top3++;
       else if (r.currentPosition <= 10) pos4_10++;
@@ -258,13 +299,13 @@ export function RankingsPageContent({
       { id: '51-100', label: '51–100', count: pos51_100, rangeLabel: 'Pos 51–100', colorClass: 'text-orange-700 bg-orange-50 border-orange-200 dark:text-orange-300 dark:bg-orange-950/60 dark:border-orange-900', barColor: '#ea580c' },
       { id: 'not-ranking', label: 'Not Ranking', count: notRanking, rangeLabel: '> 100', colorClass: 'text-slate-600 bg-slate-100 border-slate-200 dark:text-slate-400 dark:bg-slate-800 dark:border-slate-700', barColor: '#64748b' },
     ];
-  }, [baseRankings, initialDistribution]);
+  }, [rankings, initialDistribution]);
 
   // Filtered & Sorted records
   const filteredAndSortedRankings = React.useMemo(() => {
     if (simulationState === 'empty') return [];
 
-    let result = [...baseRankings];
+    let result = [...rankings];
 
     // 1. Search filter (keyword, rankingUrl, cluster)
     if (filters.search.trim()) {
@@ -399,7 +440,7 @@ export function RankingsPageContent({
     });
 
     return result;
-  }, [filters, sortField, sortOrder, simulationState]);
+  }, [rankings, filters, sortField, sortOrder, simulationState]);
 
   // Pagination calculation
   const totalItems = filteredAndSortedRankings.length;
@@ -416,6 +457,7 @@ export function RankingsPageContent({
         clientName={clientName}
         lastChecked={lastChecked}
         onOpenRefresh={() => setRefreshDialogOpen(true)}
+        isRefreshing={isRefreshing}
         simulationState={simulationState}
         onSimulationStateChange={setSimulationState}
       />
@@ -440,7 +482,7 @@ export function RankingsPageContent({
             Retry Loading
           </Button>
         </div>
-      ) : simulationState === 'empty' || baseRankings.length === 0 ? (
+      ) : simulationState === 'empty' || rankings.length === 0 ? (
         /* ZERO-DATA EMPTY STATE */
         <RankingsEmptyState onRefreshClick={() => setRefreshDialogOpen(true)} />
       ) : (
@@ -513,7 +555,10 @@ export function RankingsPageContent({
         open={refreshDialogOpen}
         onClose={() => setRefreshDialogOpen(false)}
         onRefreshComplete={handleRefreshComplete}
-        totalTrackedCount={WEXLEY_RANKINGS_KPIS.tracked}
+        clientId={activeClient?.id}
+        clientName={clientName}
+        totalTrackedCount={rankings.length}
+        selectedKeyword={selectedRow?.keyword}
       />
 
     </div>

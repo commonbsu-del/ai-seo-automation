@@ -122,6 +122,17 @@ export function IntegrationCard({
                 </div>
               )}
 
+              {source.provider === "gsc" && source.property && (
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-400 font-normal">Property Type</span>
+                  <span className="font-medium text-slate-100 text-[11px]">
+                    {source.propertyType === "url_prefix" || source.property.startsWith("http")
+                      ? "URL Prefix"
+                      : "Domain"}
+                  </span>
+                </div>
+              )}
+
               {source.storeDomain && (
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-400 font-normal">Store</span>
@@ -211,8 +222,10 @@ export function IntegrationCard({
               size="sm"
               onClick={() => onSync(source)}
               disabled={isCurrentSyncing}
+              className="gap-1.5"
             >
-              Retry
+              <RefreshCw className={`h-3.5 w-3.5 ${isCurrentSyncing ? "animate-spin text-blue-600" : ""}`} />
+              <span>{isCurrentSyncing ? "Syncing..." : "Sync"}</span>
             </Button>
           </>
         ) : (

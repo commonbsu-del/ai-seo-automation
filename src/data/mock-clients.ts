@@ -190,7 +190,7 @@ export const MOCK_CLIENT_WORKSPACES: ClientWorkspace[] = [
         description: "Monitor organic search performance, impressions, CTR, and keyword rankings.",
         status: "Connected",
         account: "marketing@wexley.example",
-        property: "sc-domain:wexley.in",
+        property: "https://wexley.in/",
         lastSync: "20 minutes ago",
       },
       {

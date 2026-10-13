@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   MoreHorizontal,
-  Clock,
   User,
   Bot,
   Users,
@@ -12,7 +11,6 @@ import {
   ArrowRight,
   ExternalLink,
   Sparkles,
-  Edit,
   Trash2,
 } from 'lucide-react';
 import { TaskItem, TaskStatus } from '@/data/mock-tasks';

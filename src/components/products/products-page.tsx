@@ -1,14 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
-import { MOCK_CLIENT_WORKSPACES } from '@/data/mock-clients';
-import {
-  MOCK_PRODUCTS,
-  WEXLEY_PRODUCTS_KPIS,
-  type ProductDetailItem,
-  type ProductsKPIs,
+import type {
+  ProductDetailItem,
+  ProductsKPIs,
 } from '@/data/mock-products';
 import { ProductsHeader } from './products-header';
 import { ProductsKpis, type ProductKpiFilter } from './products-kpis';
@@ -24,6 +21,7 @@ import {
 } from './products-table';
 import { ProductAuditSheet } from './product-audit-sheet';
 import { ProductsEmptyState } from './products-empty-state';
+import { useActiveClient } from '@/contexts/client-context';
 
 const INITIAL_FILTERS: ProductsFilterState = {
   search: '',
@@ -46,8 +44,6 @@ const INITIAL_COLUMNS: ProductsColumnVisibilityState = {
   actions: true,
 };
 
-import { useActiveClient } from '@/contexts/client-context';
-
 export function ProductsPageContent({
   initialProducts,
   initialKpis,
@@ -56,25 +52,31 @@ export function ProductsPageContent({
   initialKpis?: ProductsKPIs;
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { showToast } = useToast();
   const { activeClient } = useActiveClient();
 
-  // Dynamic client detection
   const clientName = activeClient?.name || 'Wexley';
-  const clientId = activeClient?.id || 'wexley';
+  const clientId = activeClient?.id || '';
 
   const [productList, setProductList] = React.useState<ProductDetailItem[]>(() =>
-    initialProducts !== undefined ? initialProducts : MOCK_PRODUCTS
+    initialProducts !== undefined ? initialProducts : []
   );
+  const [kpisState, setKpisState] = React.useState<ProductsKPIs | undefined>(initialKpis);
+  const [auditingProductId, setAuditingProductId] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (initialProducts !== undefined) {
-      setProductList(initialProducts);
-    }
-  }, [initialProducts]);
+  const [prevInitialProducts, setPrevInitialProducts] = React.useState(initialProducts);
+  const [prevInitialKpis, setPrevInitialKpis] = React.useState(initialKpis);
 
-  const kpis = initialKpis || {
+  if (prevInitialProducts !== initialProducts) {
+    setPrevInitialProducts(initialProducts);
+    setProductList(initialProducts ?? []);
+  }
+  if (prevInitialKpis !== initialKpis) {
+    setPrevInitialKpis(initialKpis);
+    setKpisState(initialKpis);
+  }
+
+  const kpis: ProductsKPIs = kpisState || {
     total: productList.length,
     healthy: productList.filter((p) => p.healthTier === 'healthy').length,
     needsAttention: productList.filter((p) => p.healthTier === 'needs_attention').length,
@@ -84,7 +86,7 @@ export function ProductsPageContent({
 
   const [lastAudit, setLastAudit] = React.useState('Today, 10:30 AM');
 
-  // Filters & Sorting (Default sorting puts Critical & Needs Attention first with lowest score)
+  // Filters & Sorting
   const [filters, setFilters] = React.useState<ProductsFilterState>(INITIAL_FILTERS);
   const [kpiFilter, setKpiFilter] = React.useState<ProductKpiFilter>('all');
   const [sortField, setSortField] = React.useState<ProductSortField>('seoHealth');
@@ -97,6 +99,45 @@ export function ProductsPageContent({
 
   // Modal Dialog State
   const [auditModalOpen, setAuditModalOpen] = React.useState(false);
+
+  // Re-fetch products strictly from Supabase
+  const fetchProducts = React.useCallback(
+    async (targetClientId?: string) => {
+      const cid = targetClientId || activeClient?.id;
+      if (!cid) return;
+
+      try {
+        const res = await fetch(`/api/seo/products?clientId=${encodeURIComponent(cid)}&pageSize=100`);
+        if (!res.ok) {
+          throw new Error('Failed to load products from database.');
+        }
+        const json = await res.json();
+        if (json?.ok && Array.isArray(json.data)) {
+          setProductList(json.data);
+          if (json.kpis) {
+            setKpisState(json.kpis);
+          }
+          setLastAudit('Just now');
+        }
+      } catch (err) {
+        console.error('Failed to retrieve products from Supabase:', err);
+      }
+    },
+    [activeClient?.id]
+  );
+
+  // Client switching: clear stale state and load new client products
+  const lastClientIdRef = React.useRef<string | null>(activeClient?.id || null);
+  React.useEffect(() => {
+    if (activeClient?.id && lastClientIdRef.current && lastClientIdRef.current !== activeClient.id) {
+      lastClientIdRef.current = activeClient.id;
+      setProductList([]);
+      setKpisState(undefined);
+      fetchProducts(activeClient.id);
+    } else if (activeClient?.id && !lastClientIdRef.current) {
+      lastClientIdRef.current = activeClient.id;
+    }
+  }, [activeClient?.id, fetchProducts]);
 
   // Active filter count
   const activeFilterCount = React.useMemo(() => {
@@ -140,13 +181,88 @@ export function ProductsPageContent({
     setCurrentPage(1);
   };
 
-  // Action handlers
-  const handleRefreshAudit = (item: ProductDetailItem) => {
+  // Single-row Refresh SEO Audit handler
+  const handleRefreshAudit = async (item: ProductDetailItem) => {
+    if (!clientId) {
+      showToast({
+        title: 'Error',
+        description: 'No active client selected.',
+        type: 'error',
+      });
+      return;
+    }
+
+    if (auditingProductId === item.id) return; // Prevent duplicate submission
+
+    setAuditingProductId(item.id);
     showToast({
-      title: 'Audit Triggered',
-      description: `Refreshing SEO audit for ${item.title}...`,
+      title: 'Running product SEO audit…',
+      description: `Auditing ${item.title} with SEO-12...`,
       type: 'info',
     });
+
+    const productHandle = item.url ? item.url.replace('/products/', '') : undefined;
+
+    try {
+      const res = await fetch('/api/seo/products/audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: clientId,
+          product_id: item.id,
+          product_handle: productHandle,
+          product_name: item.title,
+          skip_refresh: false,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.ok) {
+        const errorMsg =
+          json?.error?.message ||
+          'Unable to complete product SEO audit. Existing audit data preserved.';
+        showToast({
+          title: 'Audit Failed',
+          description: errorMsg,
+          type: 'error',
+        });
+        return;
+      }
+
+      const responseStatus = json.data?.status || 'completed';
+
+      if (responseStatus === 'partial') {
+        showToast({
+          title: 'Partial Audit Results',
+          description: `Product SEO audit completed with partial signals for ${item.title}. Re-fetching catalog.`,
+          type: 'warning',
+        });
+      } else if (responseStatus === 'no-data' || responseStatus === 'no_data') {
+        showToast({
+          title: 'No New Audit Data',
+          description: `No new SEO audit data was returned for ${item.title}. Existing audit data preserved.`,
+          type: 'info',
+        });
+      } else {
+        showToast({
+          title: 'Audit Complete',
+          description: `Successfully refreshed SEO audit for ${item.title}.`,
+          type: 'success',
+        });
+      }
+
+      // Re-fetch from Supabase to guarantee persisted state is authoritative
+      await fetchProducts();
+    } catch {
+      showToast({
+        title: 'Audit Failed',
+        description: 'Network error communicating with the SEO audit service. Existing audit state preserved.',
+        type: 'error',
+      });
+    } finally {
+      setAuditingProductId(null);
+    }
   };
 
   const handleAskManager = (item: ProductDetailItem) => {
@@ -166,13 +282,14 @@ export function ProductsPageContent({
 
   const handleAuditComplete = () => {
     setLastAudit('Just now');
+    fetchProducts();
   };
 
   // Filtered & Sorted products
   const filteredAndSortedProducts = React.useMemo(() => {
     let result = [...productList];
 
-    // 1. Search filter (product title, main keyword, category, url)
+    // 1. Search filter
     if (filters.search.trim()) {
       const q = filters.search.toLowerCase().trim();
       result = result.filter(
@@ -252,7 +369,7 @@ export function ProductsPageContent({
       }
     }
 
-    // Default sorting puts Critical -> Needs Attention -> Not Audited -> Healthy (lowest score first)
+    // Default sorting puts Critical -> Needs Attention -> Not Audited -> Healthy
     result.sort((a, b) => {
       let comparison = 0;
 
@@ -262,7 +379,6 @@ export function ProductsPageContent({
           break;
 
         case 'seoHealth': {
-          // Weight tier severity: critical (0) < needs_attention (1) < not_audited (2) < healthy (3)
           const tierRank = (p: ProductDetailItem) => {
             if (p.healthTier === 'critical') return 0;
             if (p.healthTier === 'needs_attention') return 1;
@@ -283,8 +399,8 @@ export function ProductsPageContent({
         }
 
         case 'position': {
-          const posA = a.currentPosition ?? 9999;
-          const posB = b.currentPosition ?? 9999;
+          const posA = a.currentPosition ?? 999;
+          const posB = b.currentPosition ?? 999;
           comparison = posA - posB;
           break;
         }
@@ -293,9 +409,18 @@ export function ProductsPageContent({
           comparison = b.issueCount - a.issueCount;
           break;
 
-        case 'lastAudit':
-          comparison = a.lastAuditedAt.localeCompare(b.lastAuditedAt);
+        case 'lastAudit': {
+          const catRank = (p: ProductDetailItem) => {
+            if (p.lastAuditedCategory === 'today') return 0;
+            if (p.lastAuditedCategory === 'yesterday') return 1;
+            if (p.lastAuditedCategory === 'last_7_days') return 2;
+            if (p.lastAuditedCategory === 'last_30_days') return 3;
+            if (p.lastAuditedCategory === 'older') return 4;
+            return 5;
+          };
+          comparison = catRank(a) - catRank(b);
           break;
+        }
 
         default:
           comparison = 0;
@@ -305,9 +430,9 @@ export function ProductsPageContent({
     });
 
     return result;
-  }, [filters, sortField, sortOrder]);
+  }, [productList, filters, sortField, sortOrder]);
 
-  // Pagination calculation
+  // Paginated slice
   const totalItems = filteredAndSortedProducts.length;
   const paginatedProducts = React.useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -315,8 +440,8 @@ export function ProductsPageContent({
   }, [filteredAndSortedProducts, currentPage, pageSize]);
 
   return (
-    <div className="space-y-3.5 pb-12">
-      {/* 1. PRODUCTS HEADER */}
+    <div className="space-y-4 max-w-7xl mx-auto p-4 md:p-6 lg:p-8">
+      {/* 1. COMPACT HEADER */}
       <ProductsHeader
         clientName={clientName}
         lastAudit={lastAudit}
@@ -367,7 +492,7 @@ export function ProductsPageContent({
       />
 
       {/* 5. PRODUCT TABLE OR ZERO-DATA STATE */}
-      {MOCK_PRODUCTS.length === 0 ? (
+      {productList.length === 0 ? (
         <ProductsEmptyState />
       ) : (
         <ProductsTable
@@ -396,7 +521,8 @@ export function ProductsPageContent({
         open={auditModalOpen}
         onClose={() => setAuditModalOpen(false)}
         onAuditComplete={handleAuditComplete}
-        totalProductsCount={WEXLEY_PRODUCTS_KPIS.total}
+        products={productList}
+        totalProductsCount={kpis.total}
       />
     </div>
   );

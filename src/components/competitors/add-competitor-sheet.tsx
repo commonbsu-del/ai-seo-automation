@@ -1,11 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { X, Plus, Globe, Building2, CheckCircle2 } from 'lucide-react';
+import { X, Plus, Globe, Building2, CheckCircle2, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
+import { useActiveClient } from '@/contexts/client-context';
 import type { CompetitorItem, CompetitorType } from '@/data/mock-competitors';
 
 export interface AddCompetitorSheetProps {
@@ -28,6 +29,7 @@ export function AddCompetitorSheet({
   onAddCompetitor,
 }: AddCompetitorSheetProps) {
   const { showToast } = useToast();
+  const { activeClient } = useActiveClient();
   const [name, setName] = React.useState('');
   const [domain, setDomain] = React.useState('');
   const [type, setType] = React.useState<CompetitorType>('Direct Competitor');
@@ -44,45 +46,69 @@ export function AddCompetitorSheet({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !domain.trim()) return;
+    if (!activeClient?.id) {
+      showToast({
+        title: 'Error',
+        description: 'No active workspace selected.',
+        type: 'error',
+      });
+      return;
+    }
 
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      const cleanDomain = domain.replace(/^https?:\/\//, '').replace(/\/$/, '');
-      const newCompetitor: CompetitorItem = {
-        id: name.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-        name: name.trim(),
-        domain: cleanDomain,
-        type,
-        status: 'Active',
-        rankingKeywords: 0,
-        top3: 0,
-        top10: 0,
-        keywordGaps: 0,
-        recentChanges: 0,
-        recentChangesDescription: 'Monitoring initialized',
-        recentChangesType: 'no_major',
-        lastCheckedAt: 'Just now',
-        createdAt: new Date().toISOString().split('T')[0],
-      };
+    try {
+      const res = await fetch('/api/seo/competitors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: activeClient.id,
+          competitor_name: name.trim(),
+          competitor_domain: domain.trim(),
+          competitor_type: type,
+          analyze_now: true,
+        }),
+      });
 
-      onAddCompetitor?.(newCompetitor);
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.ok) {
+        const errMsg = json?.error?.message || 'Failed to add competitor.';
+        showToast({
+          title: json?.error?.code === 'duplicate_competitor' ? 'Duplicate Competitor' : 'Failed to Add',
+          description: errMsg,
+          type: 'error',
+        });
+        return;
+      }
+
+      const createdCompetitor = json.data?.competitor;
+      if (createdCompetitor) {
+        onAddCompetitor?.(createdCompetitor);
+      }
 
       showToast({
         title: 'Competitor Added',
-        description: `${newCompetitor.name} is now being monitored for rankings and website changes.`,
+        description: `${name.trim()} is now monitored. SEO-13 analysis initiated.`,
         type: 'success',
       });
 
       setName('');
       setDomain('');
       setType('Direct Competitor');
-      setIsSubmitting(false);
       onClose();
-    }, 400);
+    } catch {
+      showToast({
+        title: 'Error',
+        description: 'Network error connecting to competitor service.',
+        type: 'error',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (!open) return null;
@@ -121,6 +147,7 @@ export function AddCompetitorSheet({
             <button
               type="button"
               onClick={onClose}
+              disabled={isSubmitting}
               className="rounded-md p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" />
@@ -139,29 +166,31 @@ export function AddCompetitorSheet({
                 placeholder="e.g. Estre"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                disabled={isSubmitting}
                 required
-                className="text-xs h-9"
+                className="text-xs"
               />
             </div>
 
             <div>
               <label htmlFor="competitor-domain" className="text-xs font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                Competitor Domain <span className="text-rose-500">*</span>
+                Website Domain <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
+                <Globe className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
                 <Input
                   id="competitor-domain"
                   type="text"
                   placeholder="e.g. estre.in"
                   value={domain}
                   onChange={(e) => setDomain(e.target.value)}
+                  disabled={isSubmitting}
                   required
-                  className="text-xs h-9 pl-8 font-mono"
+                  className="pl-8 text-xs font-mono"
                 />
-                <Globe className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
               </div>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-                Enter bare root domain or subdomain without https://
+              <p className="text-[11px] text-slate-400 mt-1">
+                Enter apex domain. Normalized automatically across URLs.
               </p>
             </div>
 
@@ -173,7 +202,8 @@ export function AddCompetitorSheet({
                 id="competitor-type"
                 value={type}
                 onChange={(e) => setType(e.target.value as CompetitorType)}
-                className="text-xs h-9"
+                disabled={isSubmitting}
+                className="text-xs"
               >
                 {COMPETITOR_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -183,10 +213,10 @@ export function AddCompetitorSheet({
               </Select>
             </div>
 
-            <div className="rounded-lg border border-slate-200/80 bg-slate-50/50 p-3 text-xs text-slate-500 dark:border-slate-800/80 dark:bg-slate-950/40 dark:text-slate-400 space-y-1.5">
-              <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
-                <CheckCircle2 className="h-3.5 w-3.5 text-blue-500" />
-                <span>Automated Baseline Setup</span>
+            <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 p-3 text-xs text-blue-600 dark:text-blue-400 space-y-1 mt-6">
+              <div className="flex items-center gap-1.5 font-medium">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>Baseline Crawl &amp; Analysis</span>
               </div>
               <p className="text-[11px] leading-relaxed">
                 Adding this domain schedules an immediate baseline inventory crawl. New page detections and content diffs will be measured relative to this initial baseline.
@@ -202,6 +232,7 @@ export function AddCompetitorSheet({
             variant="ghost"
             size="sm"
             onClick={onClose}
+            disabled={isSubmitting}
             className="text-xs cursor-pointer"
           >
             Cancel
@@ -212,10 +243,19 @@ export function AddCompetitorSheet({
             variant="primary"
             size="sm"
             disabled={!name.trim() || !domain.trim() || isSubmitting}
-            className="text-xs gap-1.5 font-medium cursor-pointer"
+            className="text-xs gap-1.5 font-medium cursor-pointer disabled:opacity-50"
           >
-            <Plus className="h-3.5 w-3.5" />
-            <span>{isSubmitting ? 'Adding...' : 'Add Competitor'}</span>
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Adding...</span>
+              </>
+            ) : (
+              <>
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Competitor</span>
+              </>
+            )}
           </Button>
         </div>
       </div>

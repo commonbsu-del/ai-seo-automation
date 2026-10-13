@@ -167,8 +167,16 @@ export function RankingDetailDrawer({
                 <h3 className="text-lg font-bold text-slate-100 truncate">
                   {ranking.keyword}
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Last checked: {ranking.lastCheckedAt}
+                <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5">
+                  <span>Last checked: {ranking.lastCheckedAt}</span>
+                  {ranking.source && (
+                    <>
+                      <span className="text-slate-600">•</span>
+                      <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700/60">
+                        {ranking.source === 'seo11_live' ? 'Live Rank Check' : 'GSC History'}
+                      </span>
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -366,7 +374,14 @@ export function RankingDetailDrawer({
                       </button>
 
                       <a
-                        href={ranking.rankingUrl}
+                        href={
+                          ranking.rankingUrl.startsWith("http://") ||
+                          ranking.rankingUrl.startsWith("https://")
+                            ? ranking.rankingUrl
+                            : ranking.rankingUrl.startsWith("/")
+                            ? `https://wexley.in${ranking.rankingUrl}`
+                            : `https://${ranking.rankingUrl}`
+                        }
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded bg-slate-800/80 px-2 py-1 text-[11px] font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
@@ -397,6 +412,14 @@ export function RankingDetailDrawer({
 
             {/* Ranking History Chart */}
             <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-4">
+              {ranking.historySource && (
+                <div className="mb-2 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-500 font-medium">History Source:</span>
+                  <span className="text-slate-400 font-mono text-[10px]">
+                    {ranking.historySource === 'seo11_live' ? 'Live Rank Check (SEO-11)' : 'GSC History'}
+                  </span>
+                </div>
+              )}
               <RankingHistoryChart
                 history={ranking.rankingHistory}
                 currentRank={ranking.currentPosition}

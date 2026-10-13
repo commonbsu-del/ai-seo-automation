@@ -1,184 +1,145 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, RefreshCw, Clock, Sparkles } from "lucide-react";
+import { CheckCircle2, RefreshCw, Clock, AlertCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import type { ClientDataSource } from "@/data/mock-integrations";
 
 interface SyncAllDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   clientName: string;
+  clientId: string;
+  sources: ClientDataSource[];
   onComplete?: () => void;
 }
 
-type SyncStepState = "waiting" | "syncing" | "synced";
+type SyncStepState = "waiting" | "syncing" | "synced" | "error" | "skipped";
 
 export function SyncAllDialog({
   open,
   onOpenChange,
   clientName,
+  clientId,
+  sources,
   onComplete,
 }: SyncAllDialogProps) {
-  const [gscState, setGscState] = React.useState<SyncStepState>("syncing");
-  const [ga4State, setGa4State] = React.useState<SyncStepState>("waiting");
-  const [shopifyState, setShopifyState] = React.useState<SyncStepState>("waiting");
+  const [stepStates, setStepStates] = React.useState<Record<string, SyncStepState>>({});
+  const [inProgress, setInProgress] = React.useState(false);
   const [isDone, setIsDone] = React.useState(false);
+
+  const connectedSources = React.useMemo(() => {
+    return sources.filter((s) => s.status === "Connected");
+  }, [sources]);
 
   React.useEffect(() => {
     if (!open) {
-      // Reset states when closed
-      setGscState("syncing");
-      setGa4State("waiting");
-      setShopifyState("waiting");
+      setStepStates({});
+      setInProgress(false);
       setIsDone(false);
       return;
     }
 
-    // Step 1: GSC completes, GA4 starts
-    const timer1 = setTimeout(() => {
-      setGscState("synced");
-      setGa4State("syncing");
-    }, 900);
+    let isMounted = true;
 
-    // Step 2: GA4 completes, Shopify starts
-    const timer2 = setTimeout(() => {
-      setGa4State("synced");
-      setShopifyState("syncing");
-    }, 1800);
+    async function runSyncAll() {
+      setInProgress(true);
+      const initial: Record<string, SyncStepState> = {};
+      sources.forEach((s) => {
+        initial[s.id] = s.status === "Connected" ? "waiting" : "skipped";
+      });
+      setStepStates(initial);
 
-    // Step 3: Shopify completes, All Done!
-    const timer3 = setTimeout(() => {
-      setShopifyState("synced");
-      setIsDone(true);
-      onComplete?.();
-    }, 2700);
+      for (const source of sources) {
+        if (!isMounted) break;
+        if (source.status !== "Connected") continue;
+
+        setStepStates((prev) => ({ ...prev, [source.id]: "syncing" }));
+
+        try {
+          const res = await fetch("/api/seo/integrations/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ client_id: clientId, provider: source.provider }),
+          });
+
+          if (!res.ok) {
+            setStepStates((prev) => ({ ...prev, [source.id]: "error" }));
+          } else {
+            setStepStates((prev) => ({ ...prev, [source.id]: "synced" }));
+          }
+        } catch {
+          setStepStates((prev) => ({ ...prev, [source.id]: "error" }));
+        }
+      }
+
+      if (isMounted) {
+        setInProgress(false);
+        setIsDone(true);
+        onComplete?.();
+      }
+    }
+
+    runSyncAll();
 
     return () => {
-      clearTimeout(timer1);
-      clearTimeout(timer2);
-      clearTimeout(timer3);
+      isMounted = false;
     };
-  }, [open, onComplete]);
+  }, [open, clientId, sources, onComplete]);
 
-  const renderStepIcon = (state: SyncStepState) => {
+  const getStatusIcon = (state: SyncStepState) => {
     switch (state) {
       case "synced":
-        return <CheckCircle2 className="h-4 w-4 text-emerald-500" />;
+        return <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />;
       case "syncing":
-        return <RefreshCw className="h-4 w-4 animate-spin text-blue-600" />;
+        return <RefreshCw className="h-4 w-4 animate-spin text-blue-600 dark:text-blue-400" />;
+      case "error":
+        return <AlertCircle className="h-4 w-4 text-rose-500" />;
+      case "skipped":
+        return <span className="text-[10px] text-slate-400">Disconnected</span>;
       case "waiting":
       default:
-        return <Clock className="h-4 w-4 text-slate-400" />;
-    }
-  };
-
-  const renderStepBadge = (state: SyncStepState) => {
-    switch (state) {
-      case "synced":
-        return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-            ✓ Synced
-          </span>
-        );
-      case "syncing":
-        return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 dark:text-blue-400">
-            ● Syncing...
-          </span>
-        );
-      case "waiting":
-      default:
-        return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-slate-500">
-            ○ Waiting
-          </span>
-        );
+        return <Clock className="h-4 w-4 text-slate-300 dark:text-slate-600" />;
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={`Sync All Data Sources for ${clientName}`}>
+      <DialogContent title="Synchronizing Active Integrations" className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Syncing Client Data Sources</DialogTitle>
+          <DialogTitle>Synchronizing Data Sources</DialogTitle>
           <DialogDescription>
-            Refreshing real-time SEO signals and metrics for{" "}
+            Refreshing real search indexes, analytics traffic, and product records for{" "}
             <span className="font-semibold text-slate-900 dark:text-slate-100">{clientName}</span>.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="my-5 rounded-xl border border-slate-200/90 divide-y divide-slate-100 bg-white p-2 shadow-2xs dark:border-slate-800 dark:divide-slate-800 dark:bg-slate-900">
-          {/* Step 1: GSC */}
-          <div className="flex items-center justify-between p-3">
-            <div className="flex items-center gap-3">
-              {renderStepIcon(gscState)}
-              <div>
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  Google Search Console
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Search impressions, position indices & query clicks
-                </p>
+        <div className="my-4 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-slate-50/50 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/40">
+          {sources.map((source) => {
+            const state = stepStates[source.id] || (source.status === "Connected" ? "waiting" : "skipped");
+            return (
+              <div key={source.id} className="flex items-center justify-between p-3 text-xs">
+                <div>
+                  <p className="font-medium text-slate-900 dark:text-slate-100">{source.name}</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {source.status === "Connected" ? source.property || source.storeDomain || "Active connection" : "Not connected"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">{getStatusIcon(state)}</div>
               </div>
-            </div>
-            {renderStepBadge(gscState)}
-          </div>
-
-          {/* Step 2: GA4 */}
-          <div className="flex items-center justify-between p-3">
-            <div className="flex items-center gap-3">
-              {renderStepIcon(ga4State)}
-              <div>
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  Google Analytics 4
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Traffic sources, organic conversion attribution & user retention
-                </p>
-              </div>
-            </div>
-            {renderStepBadge(ga4State)}
-          </div>
-
-          {/* Step 3: Shopify */}
-          <div className="flex items-center justify-between p-3">
-            <div className="flex items-center gap-3">
-              {renderStepIcon(shopifyState)}
-              <div>
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  Shopify Store
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Product titles, canonical handles & collection sitemaps
-                </p>
-              </div>
-            </div>
-            {renderStepBadge(shopifyState)}
-          </div>
+            );
+          })}
         </div>
-
-        {isDone ? (
-          <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/80 p-3 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <span className="font-semibold">All available data sources synced successfully.</span>
-            </div>
-          </div>
-        ) : (
-          <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-            Please wait while BrandSure polls provider endpoints...
-          </p>
-        )}
 
         <DialogFooter>
           <Button
             variant="primary"
             size="sm"
             onClick={() => onOpenChange(false)}
-            disabled={!isDone}
+            disabled={inProgress}
           >
-            {isDone ? "Done" : "Syncing..."}
+            {isDone ? "Done" : inProgress ? "Syncing..." : "Close"}
           </Button>
         </DialogFooter>
       </DialogContent>

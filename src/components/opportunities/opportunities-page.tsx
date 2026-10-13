@@ -1,11 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
-import { MOCK_CLIENT_WORKSPACES } from '@/data/mock-clients';
 import {
-  MOCK_OPPORTUNITIES,
   type OpportunityItem,
   type OpportunityPriority,
   type OpportunityStatus,
@@ -59,23 +57,22 @@ export function OpportunitiesPageContent({
   initialOpportunities,
 }: OpportunitiesPageContentProps = {}) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { showToast } = useToast();
   const { activeClient } = useActiveClient();
 
   // Dynamic client detection
   const clientName = activeClient?.name || 'Wexley';
-  const clientId = activeClient?.id || 'wexley';
 
   // Local state for opportunities
   const [opportunities, setOpportunities] = React.useState<OpportunityItem[]>(
-    initialOpportunities !== undefined ? initialOpportunities : MOCK_OPPORTUNITIES
+    initialOpportunities !== undefined ? initialOpportunities : []
   );
   const [filters, setFilters] = React.useState<OpportunitiesFilterState>(INITIAL_FILTERS);
   const [summaryFilter, setSummaryFilter] = React.useState<OpportunitySummaryFilter>('all');
   const [viewMode, setViewMode] = React.useState<'table' | 'cards'>('table');
   const [sortField, setSortField] = React.useState<OpportunitySortField>('priority');
   const [sortOrder, setSortOrder] = React.useState<SortOrder>('asc');
+  const [isLoading, setIsLoading] = React.useState(false);
 
   // Columns & Pagination
   const [columns, setColumns] = React.useState<OpportunitiesColumnVisibilityState>(INITIAL_COLUMNS);
@@ -84,6 +81,42 @@ export function OpportunitiesPageContent({
 
   // Task creation sheet
   const [taskTarget, setTaskTarget] = React.useState<OpportunityItem | null>(null);
+
+  // Fetch opportunities from Supabase API
+  const fetchOpportunities = React.useCallback(
+    async (targetClientId?: string) => {
+      const cid = targetClientId || activeClient?.id;
+      if (!cid) return;
+
+      setIsLoading(true);
+      try {
+        const res = await fetch(`/api/seo/opportunities?clientId=${encodeURIComponent(cid)}&pageSize=100`);
+        if (!res.ok) throw new Error('Failed to load opportunities from database.');
+        const json = await res.json();
+        if (json?.ok && Array.isArray(json.data)) {
+          setOpportunities(json.data);
+        }
+      } catch (err) {
+        console.error('Failed to load opportunities:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [activeClient?.id]
+  );
+
+  // Sync when active client changes
+  const lastClientIdRef = React.useRef<string | null>(activeClient?.id || null);
+  React.useEffect(() => {
+    if (activeClient?.id && lastClientIdRef.current && lastClientIdRef.current !== activeClient.id) {
+      lastClientIdRef.current = activeClient.id;
+      setOpportunities([]);
+      setCurrentPage(1);
+      fetchOpportunities(activeClient.id);
+    } else if (activeClient?.id) {
+      lastClientIdRef.current = activeClient.id;
+    }
+  }, [activeClient?.id, fetchOpportunities]);
 
   // Active filter count
   const activeFilterCount = React.useMemo(() => {
@@ -135,10 +168,32 @@ export function OpportunitiesPageContent({
     router.push(`/manager?q=${prompt}`);
   };
 
-  const handleStatusChange = (id: string, newStatus: OpportunityStatus) => {
+  const handleStatusChange = async (id: string, newStatus: OpportunityStatus) => {
     setOpportunities((prev) =>
       prev.map((op) => (op.id === id ? { ...op, status: newStatus } : op))
     );
+
+    const dbStatusMap: Record<string, 'new' | 'reviewed' | 'accepted' | 'dismissed' | 'converted_to_task'> = {
+      New: 'new',
+      Reviewed: 'reviewed',
+      Planned: 'accepted',
+      'Task Created': 'converted_to_task',
+      Completed: 'converted_to_task',
+      Dismissed: 'dismissed',
+    };
+
+    if (activeClient?.id) {
+      await fetch('/api/seo/opportunities', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: activeClient.id,
+          opportunity_id: id,
+          status: dbStatusMap[newStatus] || 'reviewed',
+        }),
+      }).catch(() => null);
+    }
+
     showToast({
       title: 'Status Updated',
       description: `Opportunity marked as "${newStatus}".`,
@@ -152,6 +207,9 @@ export function OpportunitiesPageContent({
         op.id === opportunityId ? { ...op, status: 'Task Created' } : op
       )
     );
+    if (activeClient?.id) {
+      fetchOpportunities(activeClient.id);
+    }
   };
 
   // Filtered & Sorted opportunities
@@ -276,7 +334,11 @@ export function OpportunitiesPageContent({
       />
 
       {/* 4. Main View: Table or Cards */}
-      {viewMode === 'table' ? (
+      {isLoading ? (
+        <div className="rounded-lg border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/40 p-12 text-center text-slate-500 text-sm">
+          Loading opportunities from Supabase...
+        </div>
+      ) : viewMode === 'table' ? (
         <OpportunitiesTable
           items={paginatedOpportunities}
           columns={columns}

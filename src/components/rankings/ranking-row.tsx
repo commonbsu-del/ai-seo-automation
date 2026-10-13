@@ -207,7 +207,13 @@ export function RankingRow({
           {item.rankingUrl ? (
             <Tooltip content={item.rankingUrl}>
               <a
-                href={`https://wexley.in${item.rankingUrl}`}
+                href={
+                  item.rankingUrl.startsWith("http://") || item.rankingUrl.startsWith("https://")
+                    ? item.rankingUrl
+                    : item.rankingUrl.startsWith("/")
+                    ? `https://wexley.in${item.rankingUrl}`
+                    : `https://${item.rankingUrl}`
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}

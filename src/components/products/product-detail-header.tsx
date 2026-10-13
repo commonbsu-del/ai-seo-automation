@@ -10,6 +10,7 @@ import {
   RefreshCw,
   MoreHorizontal,
   ListTodo,
+  Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -19,11 +20,13 @@ import { getHealthDescriptor, type ProductDetailItem } from '@/data/mock-product
 export interface ProductDetailHeaderProps {
   product: ProductDetailItem;
   onRefreshAudit: () => void;
+  isAuditing?: boolean;
 }
 
 export function ProductDetailHeader({
   product,
   onRefreshAudit,
+  isAuditing = false,
 }: ProductDetailHeaderProps) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -83,7 +86,7 @@ export function ProductDetailHeader({
             <span className="text-slate-400 text-xs">•</span>
 
             <a
-              href={product.liveUrl}
+              href={product.liveUrl || product.url}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-mono text-xs text-slate-500 hover:text-blue-500 transition-colors"
@@ -104,10 +107,20 @@ export function ProductDetailHeader({
             variant="outline"
             size="sm"
             onClick={onRefreshAudit}
+            disabled={isAuditing}
             className="gap-1.5 text-xs cursor-pointer"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Refresh SEO Audit</span>
+            {isAuditing ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Running product SEO audit…</span>
+              </>
+            ) : (
+              <>
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Refresh SEO Audit</span>
+              </>
+            )}
           </Button>
 
           <Button
@@ -147,7 +160,7 @@ export function ProductDetailHeader({
                 <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
                 <a
-                  href={product.liveUrl}
+                  href={product.liveUrl || product.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setMenuOpen(false)}

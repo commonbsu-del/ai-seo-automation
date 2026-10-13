@@ -8,6 +8,7 @@ interface ReportsSummaryProps {
   weekly: number;
   custom: number;
   ready?: number;
+  partial?: number;
   generating?: number;
   failed?: number;
   archived?: number;
@@ -19,6 +20,7 @@ export function ReportsSummary({
   weekly,
   custom,
   ready = 0,
+  partial = 0,
   generating = 0,
   failed = 0,
   archived = 0,
@@ -70,6 +72,12 @@ export function ReportsSummary({
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
           <span>{ready} Ready</span>
         </div>
+        {partial > 0 && (
+          <div className="flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+            <span className="text-amber-600 dark:text-amber-400">{partial} Partial</span>
+          </div>
+        )}
         {generating > 0 && (
           <div className="flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-pulse" />

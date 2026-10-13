@@ -4,11 +4,8 @@ import * as React from 'react';
 import Link from 'next/link';
 import { ChevronLeft, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  MOCK_COMPETITORS,
-  ESTRE_COMPETITOR_DETAIL,
-  type CompetitorDetailData,
-} from '@/data/mock-competitors';
+import type { CompetitorDetailData } from '@/data/mock-competitors';
+import { useActiveClient } from '@/contexts/client-context';
 import { CompetitorDetailHeader } from './competitor-detail-header';
 import { CompetitorDetailSummary } from './competitor-summary';
 import { CompetitorTabs, type CompetitorTabId } from './competitor-tabs';
@@ -21,61 +18,58 @@ import { RefreshCompetitorSheet } from './refresh-competitor-sheet';
 
 export interface CompetitorDetailPageContentProps {
   id: string;
+  initialData?: CompetitorDetailData | null;
 }
 
-export function CompetitorDetailPageContent({ id }: CompetitorDetailPageContentProps) {
+export function CompetitorDetailPageContent({
+  id,
+  initialData,
+}: CompetitorDetailPageContentProps) {
+  const { activeClient } = useActiveClient();
   const [activeTab, setActiveTab] = React.useState<CompetitorTabId>('overview');
   const [refreshSheetOpen, setRefreshSheetOpen] = React.useState(false);
-
-  // Look up competitor
-  const matchedCompetitor = MOCK_COMPETITORS.find(
-    (c) => c.id.toLowerCase() === id.toLowerCase()
+  const [detailData, setDetailData] = React.useState<CompetitorDetailData | null>(
+    initialData ?? null
   );
 
-  // Detail data (uses rich ESTRE_COMPETITOR_DETAIL for estre, or adapts matched competitor)
-  const detailData: CompetitorDetailData | null = React.useMemo(() => {
-    if (!matchedCompetitor) return null;
+  // Re-fetch competitor detail strictly from Supabase via API route
+  const fetchDetail = React.useCallback(
+    async (targetClientId?: string) => {
+      const cid = targetClientId || activeClient?.id;
+      if (!cid) return;
 
-    if (matchedCompetitor.id === 'estre') {
-      return ESTRE_COMPETITOR_DETAIL;
+      try {
+        const res = await fetch(
+          `/api/seo/competitors?clientId=${encodeURIComponent(cid)}&competitorId=${encodeURIComponent(id)}`
+        );
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.ok && json.data) {
+            setDetailData(json.data);
+          }
+        } else if (res.status === 404) {
+          setDetailData(null);
+        }
+      } catch (err) {
+        console.error('Failed to reload competitor detail from Supabase:', err);
+      }
+    },
+    [activeClient?.id, id]
+  );
+
+  // Client switching isolation: reload competitor for new client
+  const lastClientIdRef = React.useRef<string | null>(activeClient?.id || null);
+  React.useEffect(() => {
+    if (activeClient?.id && lastClientIdRef.current && lastClientIdRef.current !== activeClient.id) {
+      lastClientIdRef.current = activeClient.id;
+      setDetailData(null);
+      fetchDetail(activeClient.id);
+    } else if (activeClient?.id && !lastClientIdRef.current) {
+      lastClientIdRef.current = activeClient.id;
     }
+  }, [activeClient?.id, fetchDetail]);
 
-    // Realistic fallback data adaptation for other competitors
-    return {
-      competitor: matchedCompetitor,
-      topThreats: [
-        {
-          severity: 'HIGH',
-          keyword: `${matchedCompetitor.name.toLowerCase()} sofa set`,
-          competitorRank: 3,
-          wexleyRank: 18,
-          gapPositions: 15,
-          volume: 3200,
-          url: '/collections/sofas',
-        },
-      ],
-      recentSignals: [
-        {
-          type: 'Ranking Gain',
-          title: 'living room furniture',
-          detail: 'Gained 2 positions',
-          date: 'Yesterday',
-        },
-      ],
-      keywords: ESTRE_COMPETITOR_DETAIL.keywords.map((k, i) => ({
-        ...k,
-        id: `k-${matchedCompetitor.id}-${i}`,
-        competitorUrl: k.competitorUrl.replace('estre', matchedCompetitor.id),
-      })),
-      keywordGaps: ESTRE_COMPETITOR_DETAIL.keywordGaps.slice(0, matchedCompetitor.keywordGaps || 3),
-      rankingChanges: ESTRE_COMPETITOR_DETAIL.rankingChanges.slice(0, 4),
-      rankingTrendHistory: ESTRE_COMPETITOR_DETAIL.rankingTrendHistory,
-      websiteChanges: ESTRE_COMPETITOR_DETAIL.websiteChanges,
-      baselineBreakdown: ESTRE_COMPETITOR_DETAIL.baselineBreakdown,
-    };
-  }, [matchedCompetitor]);
-
-  if (!matchedCompetitor || !detailData) {
+  if (!detailData) {
     return (
       <div className="py-16 text-center space-y-4">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500 mx-auto dark:bg-slate-800 dark:text-slate-400">
@@ -85,7 +79,7 @@ export function CompetitorDetailPageContent({ id }: CompetitorDetailPageContentP
           Competitor Not Found
         </h2>
         <p className="text-xs text-slate-500 max-w-sm mx-auto">
-          The competitor domain &quot;{id}&quot; is not currently in the monitored catalog for Wexley.
+          The competitor domain &quot;{id}&quot; was not found in the monitored catalog for {activeClient?.name || 'the active workspace'}.
         </p>
         <Link href="/competitors">
           <Button variant="outline" size="sm" className="gap-1.5 text-xs cursor-pointer">
@@ -165,11 +159,12 @@ export function CompetitorDetailPageContent({ id }: CompetitorDetailPageContentP
         )}
       </div>
 
-      {/* Refresh Analysis Sheet */}
+      {/* 5. Refresh Analysis Modal Sheet */}
       <RefreshCompetitorSheet
         open={refreshSheetOpen}
-        competitorName={detailData.competitor.name}
+        competitor={detailData.competitor}
         onClose={() => setRefreshSheetOpen(false)}
+        onRefreshComplete={() => fetchDetail()}
       />
     </div>
   );

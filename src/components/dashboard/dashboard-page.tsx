@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   Sparkles,
   RefreshCw,
@@ -25,7 +25,7 @@ import { TasksPanel } from "@/components/dashboard/tasks-panel";
 import { CardSkeleton } from "@/components/shared/loading-state";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
-import { getDashboardData as getMockDashboardData, type ClientDashboardData } from "@/data/mock-dashboard";
+import type { ClientDashboardData } from "@/data/mock-dashboard";
 import { useToast } from "@/components/ui/toast";
 import { useActiveClient } from "@/contexts/client-context";
 
@@ -35,36 +35,116 @@ export interface DashboardContentProps {
 
 export function DashboardContent({ initialData }: DashboardContentProps = {}) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { showToast } = useToast();
   const { activeClient, switchClient } = useActiveClient();
 
-  const activeClientSlug = activeClient?.slug || "wexley";
-  const activeClientName = activeClient?.name || "Wexley";
+  const [dashboardData, setDashboardData] = React.useState<ClientDashboardData | null>(initialData || null);
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [fetchError, setFetchError] = React.useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = React.useState(false);
 
-  const rawDashboardData = initialData || getMockDashboardData(activeClientSlug);
-  const dashboardData = React.useMemo(() => ({
-    ...rawDashboardData,
-    clientId: activeClient?.id || rawDashboardData.clientId,
-    clientName: activeClientName,
-  }), [rawDashboardData, activeClient, activeClientName]);
+  const activeClientId = activeClient?.id;
+  const activeClientName = activeClient?.name || dashboardData?.clientName || "Workspace";
+  const activeClientSlug = activeClient?.slug || "wexley";
+
+  // Fetch real data whenever the active client switches and initialData does not match
+  React.useEffect(() => {
+    if (!activeClientId) return;
+
+    if (dashboardData && dashboardData.clientId === activeClientId) {
+      return;
+    }
+
+    let isCancelled = false;
+    async function loadData() {
+      setIsLoading(true);
+      setFetchError(null);
+      try {
+        const res = await fetch(`/api/seo/dashboard?client_id=${activeClientId}`, {
+          cache: "no-store",
+        });
+        const json = await res.json();
+        if (!isCancelled) {
+          if (json.ok && json.data) {
+            setDashboardData(json.data);
+          } else {
+            setFetchError(json.error?.message || "Failed to load dashboard data");
+          }
+        }
+      } catch (err: unknown) {
+        if (!isCancelled) {
+          const msg = err instanceof Error ? err.message : "Network error";
+          setFetchError(msg);
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadData();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [activeClientId, dashboardData]);
 
   // Simulation controls for review testing
   const [simulationState, setSimulationState] = React.useState<
     "normal" | "loading" | "empty" | "partial" | "section-error"
   >("normal");
-  const [isRefreshing, setIsRefreshing] = React.useState(false);
 
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
+    if (!activeClientId) return;
     setIsRefreshing(true);
-    setTimeout(() => {
-      setIsRefreshing(false);
-      showToast({
-        title: "Dashboard Synced",
-        description: `Refreshed real-time telemetry for ${dashboardData.clientName}.`,
-        type: "success",
+    try {
+      const res = await fetch("/api/seo/dashboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ client_id: activeClientId }),
       });
-    }, 700);
+      const json = await res.json();
+
+      if (json.ok && json.data) {
+        const message = json.data.message || `Background refresh initiated for ${activeClientName}.`;
+        showToast({
+          title: "Refresh Enqueued",
+          description: message,
+          type: "success",
+        });
+
+        // Re-fetch dashboard data after background jobs trigger to refresh view
+        setTimeout(async () => {
+          try {
+            const dataRes = await fetch(`/api/seo/dashboard?client_id=${activeClientId}`, {
+              cache: "no-store",
+            });
+            const dataJson = await dataRes.json();
+            if (dataJson.ok && dataJson.data) {
+              setDashboardData(dataJson.data);
+            }
+          } finally {
+            setIsRefreshing(false);
+          }
+        }, 1200);
+      } else {
+        showToast({
+          title: "Refresh Notice",
+          description: json.error?.message || "No data sources were refreshed.",
+          type: "info",
+        });
+        setIsRefreshing(false);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to trigger refresh";
+      showToast({
+        title: "Refresh Error",
+        description: msg,
+        type: "error",
+      });
+      setIsRefreshing(false);
+    }
   };
 
   const handleRetrySection = () => {
@@ -78,6 +158,7 @@ export function DashboardContent({ initialData }: DashboardContentProps = {}) {
 
   // Prepare product SEO data for partial state simulation
   const productData = React.useMemo(() => {
+    if (!dashboardData) return undefined;
     if (simulationState === "partial") {
       return {
         ...dashboardData.productSeo,
@@ -87,12 +168,67 @@ export function DashboardContent({ initialData }: DashboardContentProps = {}) {
     return dashboardData.productSeo;
   }, [dashboardData, simulationState]);
 
+  // Truthful empty / error fallback if no client data is available
+  if (isLoading && !dashboardData) {
+    return (
+      <div className="space-y-6 pb-16 animate-pulse">
+        <CardSkeleton className="h-20" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <CardSkeleton key={i} />
+          ))}
+        </div>
+        <CardSkeleton className="h-80" />
+      </div>
+    );
+  }
+
+  if (fetchError && !dashboardData) {
+    return (
+      <div className="space-y-6 pb-16">
+        <ErrorState
+          title="Unable to load dashboard data"
+          message={fetchError}
+          onRetry={() => {
+            if (activeClientId) {
+              setIsLoading(true);
+              setFetchError(null);
+              fetch(`/api/seo/dashboard?client_id=${activeClientId}`, { cache: "no-store" })
+                .then((r) => r.json())
+                .then((j) => {
+                  if (j.ok && j.data) setDashboardData(j.data);
+                  else setFetchError(j.error?.message || "Failed to load dashboard data");
+                })
+                .catch((e) => setFetchError(e.message))
+                .finally(() => setIsLoading(false));
+            }
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (!dashboardData) {
+    return (
+      <div className="space-y-6 pb-16">
+        <EmptyState
+          title="No client selected"
+          description="Please select an active workspace to view SEO performance data."
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 pb-16">
       {/* 0. DASHBOARD HEADER */}
       <PageHeader
         title={`${dashboardData.clientName} SEO Overview`}
-        description="Monitor organic performance, rankings, opportunities, product SEO and competitor activity."
+        description={
+          (dashboardData as { reportingPeriod?: { label?: string } }).reportingPeriod?.label
+            ? `Reporting Period: ${(dashboardData as { reportingPeriod?: { label?: string } }).reportingPeriod?.label} • Organic search visibility, keyword rankings, and catalog telemetry.`
+            : "Monitor organic performance, rankings, opportunities, product SEO and competitor activity."
+        }
         lastUpdated={dashboardData.lastUpdated}
         badge={
           <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium dark:border-slate-800 dark:bg-slate-900">
@@ -356,7 +492,7 @@ export function DashboardContent({ initialData }: DashboardContentProps = {}) {
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Performance Chart (8 cols) */}
             <div className="lg:col-span-8">
-              <PerformanceChart data={dashboardData.performanceHistory} />
+              <PerformanceChart data={dashboardData.performanceHistory} kpis={dashboardData.kpis} />
             </div>
 
             {/* Ranking Health (4 cols) */}
@@ -386,7 +522,7 @@ export function DashboardContent({ initialData }: DashboardContentProps = {}) {
           {/* SECTION 6 & 7 — PRODUCT SEO + COMPETITORS */}
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             <ProductSeoPanel
-              data={productData}
+              data={productData || dashboardData.productSeo}
               clientId={dashboardData.clientId}
             />
             <CompetitorsPanel data={dashboardData.competitors} />

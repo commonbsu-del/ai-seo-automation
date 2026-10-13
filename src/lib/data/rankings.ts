@@ -4,6 +4,8 @@ import type {
   RankingStatus,
   MovementAlert,
   SearchIntent,
+  DistributionBucket,
+  RecentMovementItem,
 } from "@/data/mock-rankings";
 import { normalizePagination, buildPaginationMeta, formatDisplayDate, type PaginationParams, type QueryResult } from "./shared";
 
@@ -23,12 +25,7 @@ export interface RankingDistributionKPIs {
   top50: number;
   top100: number;
   notRanking: number;
-  distribution: {
-    label: string;
-    count: number;
-    percentage: number;
-    color: string;
-  }[];
+  distribution: DistributionBucket[];
 }
 
 function calculateMovement(curr: number | null, prev: number | null): { status: RankingStatus; alert: MovementAlert } {
@@ -51,6 +48,16 @@ function calculateMovement(curr: number | null, prev: number | null): { status: 
     return { status: "declined", alert };
   }
   return { status: "no_change", alert: null };
+}
+
+function formatShortDate(dateStr: string | null | undefined): string {
+  if (!dateStr) return "";
+  try {
+    const d = new Date(dateStr);
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  } catch {
+    return String(dateStr);
+  }
 }
 
 /**
@@ -87,8 +94,21 @@ export async function getClientRankings(
     .eq("client_id", clientId);
 
   if (options?.search && options.search.trim()) {
-    const term = `%${options.search.trim()}%`;
-    query = query.or(`ranking_url.ilike.${term}`);
+    const term = options.search.trim();
+    // Search both keyword text and ranking_url
+    const { data: matchedKws } = await supabase
+      .from("keywords")
+      .select("id")
+      .eq("client_id", clientId)
+      .ilike("keyword", `%${term}%`)
+      .limit(100);
+
+    const kwIds = matchedKws?.map((k) => k.id) || [];
+    if (kwIds.length > 0) {
+      query = query.or(`ranking_url.ilike.%${term}%,keyword_id.in.(${kwIds.join(",")})`);
+    } else {
+      query = query.ilike("ranking_url", `%${term}%`);
+    }
   }
 
   // Tier filter
@@ -129,6 +149,79 @@ export async function getClientRankings(
   }
 
   const total = count || 0;
+
+  // Batched query to fetch historical snapshots for all keywords in current page
+  const keywordIds = Array.from(new Set(data.map((r) => r.keyword_id).filter(Boolean)));
+
+  interface SeoSnapshotRecord {
+    id: string;
+    client_id: string;
+    keyword_id: string | null;
+    keyword: string;
+    current_position: number | null;
+    ranking_url: string | null;
+    ranking_title: string | null;
+    ranking_status: string;
+    checked_at: string;
+    created_at: string;
+    location_code: number | null;
+    language_code: string | null;
+  }
+
+  const seoHistoryMap = new Map<string, Array<SeoSnapshotRecord>>();
+  const seoKeywordTextMap = new Map<string, Array<SeoSnapshotRecord>>();
+
+  const gscHistoryMap = new Map<
+    string,
+    Array<{
+      id: string;
+      position: number | null;
+      previous_position: number | null;
+      ranking_url: string | null;
+      checked_at: string;
+      device: string | null;
+    }>
+  >();
+
+  if (keywordIds.length > 0) {
+    // 1. Fetch live SEO-11 snapshots (PRIMARY)
+    const { data: seoData } = await supabase
+      .from("seo_rankings")
+      .select("id, client_id, keyword_id, keyword, location_code, language_code, current_position, ranking_url, ranking_title, ranking_status, checked_at, created_at, source")
+      .eq("client_id", clientId)
+      .in("keyword_id", keywordIds)
+      .order("checked_at", { ascending: false });
+
+    if (seoData) {
+      for (const s of seoData) {
+        if (s.keyword_id) {
+          if (!seoHistoryMap.has(s.keyword_id)) seoHistoryMap.set(s.keyword_id, []);
+          seoHistoryMap.get(s.keyword_id)!.push(s);
+        }
+        if (s.keyword) {
+          const kwNorm = s.keyword.trim().toLowerCase();
+          if (!seoKeywordTextMap.has(kwNorm)) seoKeywordTextMap.set(kwNorm, []);
+          seoKeywordTextMap.get(kwNorm)!.push(s);
+        }
+      }
+    }
+
+    // 2. Fetch GSC snapshots (FALLBACK)
+    const { data: histData } = await supabase
+      .from("rankings")
+      .select("id, keyword_id, position, previous_position, ranking_url, checked_at, device")
+      .eq("client_id", clientId)
+      .in("keyword_id", keywordIds)
+      .order("checked_at", { ascending: false });
+
+    if (histData) {
+      for (const h of histData) {
+        if (!gscHistoryMap.has(h.keyword_id)) gscHistoryMap.set(h.keyword_id, []);
+        gscHistoryMap.get(h.keyword_id)!.push(h);
+      }
+    }
+  }
+
   const items: RankingItem[] = data.map((row) => {
     const kw = (row.keywords as unknown as {
       keyword?: string;
@@ -137,10 +230,176 @@ export async function getClientRankings(
       latest_search_volume?: number;
     }) || {};
 
+    const kwNorm = kw.keyword ? kw.keyword.trim().toLowerCase() : "";
+    const liveSnaps = (row.keyword_id ? seoHistoryMap.get(row.keyword_id) : null) || (kwNorm ? seoKeywordTextMap.get(kwNorm) : null) || [];
+    const hasLiveSnapshots = liveSnaps.length > 0;
+
+    if (hasLiveSnapshots) {
+      // PRIMARY: SEO-11 LIVE SNAPSHOTS
+      const latestLive = liveSnaps[0];
+      const prevLive = liveSnaps.length > 1 ? liveSnaps[1] : null;
+
+      const isNotRanking = latestLive.ranking_status === "not_ranking" || latestLive.current_position === null;
+      const pos = isNotRanking ? null : Number(latestLive.current_position);
+
+      const prevPos =
+        prevLive && prevLive.current_position !== null && prevLive.ranking_status !== "not_ranking"
+          ? Number(prevLive.current_position)
+          : null;
+
+      // Status and Movement Alert
+      let status: RankingStatus = "no_change";
+      let alert: MovementAlert = null;
+      if (isNotRanking) {
+        status = "not_ranking";
+        alert = prevPos !== null ? "dropped_out" : null;
+      } else if (prevPos === null) {
+        status = "new";
+        alert = "new_ranking";
+      } else {
+        const move = calculateMovement(pos, prevPos);
+        status = move.status;
+        alert = move.alert;
+      }
+
+      // Change: previous_position - current_position (strictly within SEO-11 source)
+      const change = pos !== null && prevPos !== null ? prevPos - pos : null;
+
+      // Best Position: MIN(valid current_position) strictly within SEO-11 source
+      const validLivePositions = liveSnaps
+        .map((s) => (s.ranking_status !== "not_ranking" && s.current_position !== null ? Number(s.current_position) : null))
+        .filter((p): p is number => p !== null && !isNaN(p) && p > 0);
+      const bestPosition = validLivePositions.length > 0 ? Math.min(...validLivePositions) : pos;
+
+      // Ranking URL: latest live URL, or null if not ranking
+      const rankingUrl = isNotRanking ? null : (latestLive.ranking_url || null);
+
+      // Chronological history strictly from SEO-11
+      const chronologicalLive = liveSnaps.slice().reverse();
+      const historyPoints = chronologicalLive.map((s) => ({
+        date: formatShortDate(s.checked_at),
+        position: s.ranking_status === "not_ranking" || s.current_position === null ? 0 : Number(s.current_position),
+        rankingUrl: s.ranking_status === "not_ranking" ? null : (s.ranking_url || null),
+      }));
+
+      // Recent movement timeline from SEO-11
+      const recentMovement = liveSnaps.slice(0, 5).map((s, idx) => {
+        const pSnap = liveSnaps[idx + 1];
+        const sPos = s.ranking_status !== "not_ranking" && s.current_position !== null ? Number(s.current_position) : null;
+        const sPrev = pSnap && pSnap.ranking_status !== "not_ranking" && pSnap.current_position !== null ? Number(pSnap.current_position) : null;
+        const sDelta = sPrev !== null && sPos !== null ? sPrev - sPos : 0;
+        return {
+          date: formatShortDate(s.checked_at),
+          position: sPos,
+          changeText:
+            sPos === null
+              ? "Not ranking"
+              : sPrev === null
+              ? "New ranking"
+              : sDelta > 0
+              ? `↑ ${sDelta} positions`
+              : sDelta < 0
+              ? `↓ ${Math.abs(sDelta)} positions`
+              : "No change",
+          type: (sPos === null ? "dropped" : sPrev === null ? "new" : sDelta > 0 ? "up" : sDelta < 0 ? "down" : "same") as RecentMovementItem["type"],
+        };
+      });
+
+      return {
+        id: row.id,
+        clientId: row.client_id,
+        keyword: kw.keyword || latestLive.keyword || "Tracked Term",
+        currentPosition: pos,
+        previousPosition: prevPos,
+        bestPosition,
+        change,
+        movementType: status,
+        alert,
+        rankingUrl,
+        targetUrl: rankingUrl,
+        targetStatus: rankingUrl ? ("mapped" as const) : ("unmapped" as const),
+        cluster: kw.category || "General",
+        intent: (kw.intent?.toLowerCase() || "commercial") as SearchIntent,
+        searchVolume: kw.latest_search_volume ? Number(kw.latest_search_volume) : null,
+        difficulty: null,
+        lastCheckedAt: formatDisplayDate(latestLive.checked_at || latestLive.created_at),
+        lastCheckedCategory: "today" as const,
+        movementInsight:
+          isNotRanking
+            ? prevPos !== null
+              ? `This keyword dropped out of the tracked search results (previously observed at #${prevPos}).`
+              : "Keyword not currently ranking in tracked search results."
+            : status === "improved"
+            ? `Rank improved ${Math.abs(change ?? 0)} positions from previous check (#${prevPos} → #${pos})`
+            : status === "declined"
+            ? `Rank dropped ${Math.abs(change ?? 0)} positions from previous check (#${prevPos} → #${pos})`
+            : status === "new"
+            ? `Newly ranking at #${pos}`
+            : "Stable rank position",
+        recentMovement,
+        rankingHistory: {
+          "30D": historyPoints.slice(-6),
+          "3M": historyPoints.slice(-12),
+          "6M": historyPoints.slice(-24),
+          "1Y": historyPoints,
+        },
+        source: "seo11_live",
+        historySource: "seo11_live",
+      };
+    }
+
+    // FALLBACK: GSC RANKINGS
+    const snaps = gscHistoryMap.get(row.keyword_id) || [];
     const pos = row.position !== null ? Number(row.position) : null;
-    const prevPos = row.previous_position !== null ? Number(row.previous_position) : null;
+
+    // Immediately preceding snapshot in chronological history
+    const rowIdx = snaps.findIndex((s) => s.id === row.id);
+    const prevSnap =
+      rowIdx >= 0 && rowIdx < snaps.length - 1 ? snaps[rowIdx + 1] : snaps[1] || null;
+    const prevPos =
+      prevSnap?.position !== null && prevSnap?.position !== undefined
+        ? Number(prevSnap.position)
+        : row.previous_position !== null
+        ? Number(row.previous_position)
+        : null;
+
     const { status, alert } = calculateMovement(pos, prevPos);
-    const change = prevPos && pos ? prevPos - pos : null;
+    // Change: previous_position - current_position (e.g. prev 12, curr 7 -> +5)
+    const change = prevPos !== null && pos !== null ? prevPos - pos : null;
+
+    // Best Position: MIN(valid position values) across all historical snapshots for this keyword in GSC
+    const validPositions = snaps
+      .map((s) => (s.position !== null ? Number(s.position) : null))
+      .filter((p): p is number => p !== null && !isNaN(p) && p > 0);
+    const bestPosition = validPositions.length > 0 ? Math.min(...validPositions) : pos;
+
+    // Chronological history for chart (oldest first)
+    const chronologicalSnaps = snaps.slice().reverse();
+    const historyPoints = chronologicalSnaps.map((s) => ({
+      date: formatShortDate(s.checked_at),
+      position: Number(s.position) || 0,
+      rankingUrl: s.ranking_url || null,
+    }));
+
+    // Recent movement timeline
+    const recentMovement = snaps.slice(0, 5).map((s, idx) => {
+      const pSnap = snaps[idx + 1];
+      const sPos = s.position !== null ? Number(s.position) : null;
+      const sPrev =
+        pSnap?.position !== null && pSnap?.position !== undefined ? Number(pSnap.position) : null;
+      const sDelta = sPrev !== null && sPos !== null ? sPrev - sPos : 0;
+      return {
+        date: formatShortDate(s.checked_at),
+        position: sPos,
+        changeText:
+          sDelta > 0
+            ? `↑ ${sDelta} positions`
+            : sDelta < 0
+            ? `↓ ${Math.abs(sDelta)} positions`
+            : "No change",
+        type: (sDelta > 0 ? "up" : sDelta < 0 ? "down" : "same") as "up" | "down" | "same",
+      };
+    });
 
     return {
       id: row.id,
@@ -148,7 +407,7 @@ export async function getClientRankings(
       keyword: kw.keyword || "Tracked Term",
       currentPosition: pos,
       previousPosition: prevPos,
-      bestPosition: pos ? Math.max(1, pos - 2) : null,
+      bestPosition,
       change,
       movementType: status,
       alert,
@@ -161,9 +420,21 @@ export async function getClientRankings(
       difficulty: null,
       lastCheckedAt: formatDisplayDate(row.checked_at || row.created_at),
       lastCheckedCategory: "today" as const,
-      movementInsight: status === "improved" ? "Rank improved from previous tracking period" : status === "declined" ? "Rank dropped from previous tracking period" : "Stable rank position",
-      recentMovement: [],
-      rankingHistory: { "30D": [], "3M": [], "6M": [], "1Y": [] },
+      movementInsight:
+        status === "improved"
+          ? `Rank improved ${Math.abs(change ?? 0)} positions from previous check (#${prevPos} → #${pos})`
+          : status === "declined"
+          ? `Rank dropped ${Math.abs(change ?? 0)} positions from previous check (#${prevPos} → #${pos})`
+          : "Stable rank position",
+      recentMovement,
+      rankingHistory: {
+        "30D": historyPoints.slice(-6),
+        "3M": historyPoints.slice(-12),
+        "6M": historyPoints.slice(-24),
+        "1Y": historyPoints,
+      },
+      source: "gsc_fallback",
+      historySource: "gsc_fallback",
     };
   });
 
@@ -184,14 +455,13 @@ export async function getClientRankings(
     else top100++;
   });
 
-  const totalAnalyzed = Math.max(1, items.length);
-  const distributionData = [
-    { label: "Top 3", count: top3, percentage: Math.round((top3 / totalAnalyzed) * 100), color: "#10b981" },
-    { label: "Pos 4–10", count: top10, percentage: Math.round((top10 / totalAnalyzed) * 100), color: "#3b82f6" },
-    { label: "Pos 11–20", count: top20, percentage: Math.round((top20 / totalAnalyzed) * 100), color: "#8b5cf6" },
-    { label: "Pos 21–50", count: top50, percentage: Math.round((top50 / totalAnalyzed) * 100), color: "#f59e0b" },
-    { label: "Pos 51–100", count: top100, percentage: Math.round((top100 / totalAnalyzed) * 100), color: "#f97316" },
-    { label: "Not Ranking", count: notRanking, percentage: Math.round((notRanking / totalAnalyzed) * 100), color: "#64748b" },
+  const distributionData: DistributionBucket[] = [
+    { id: "top-3", label: "Top 3", count: top3, rangeLabel: "Pos 1–3", colorClass: "text-blue-700 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-950/60 dark:border-blue-900", barColor: "#2563eb" },
+    { id: "4-10", label: "4–10", count: top10, rangeLabel: "Pos 4–10", colorClass: "text-indigo-700 bg-indigo-50 border-indigo-200 dark:text-indigo-300 dark:bg-indigo-950/60 dark:border-indigo-900", barColor: "#4f46e5" },
+    { id: "11-20", label: "11–20", count: top20, rangeLabel: "Pos 11–20", colorClass: "text-purple-700 bg-purple-50 border-purple-200 dark:text-purple-300 dark:bg-purple-950/60 dark:border-purple-900", barColor: "#7c3aed" },
+    { id: "21-50", label: "21–50", count: top50, rangeLabel: "Pos 21–50", colorClass: "text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/60 dark:border-amber-900", barColor: "#d97706" },
+    { id: "51-100", label: "51–100", count: top100, rangeLabel: "Pos 51–100", colorClass: "text-orange-700 bg-orange-50 border-orange-200 dark:text-orange-300 dark:bg-orange-950/60 dark:border-orange-900", barColor: "#ea580c" },
+    { id: "not-ranking", label: "Not Ranking", count: notRanking, rangeLabel: "> 100", colorClass: "text-slate-600 bg-slate-100 border-slate-200 dark:text-slate-400 dark:bg-slate-800 dark:border-slate-700", barColor: "#64748b" },
   ];
 
   return {
@@ -207,5 +477,110 @@ export async function getClientRankings(
       notRanking,
       distribution: distributionData,
     },
+  };
+}
+
+/**
+ * Loads complete chronological ranking history for a specific keyword from Supabase.
+ * Checks authoritative SEO-11 live snapshots first. If none exist, falls back to GSC rankings.
+ * Never mixes sources in a single series. Strictly reads Supabase. NEVER calls n8n.
+ */
+export async function getKeywordRankingHistory(clientId: string, keywordId: string) {
+  const supabase = await createClient();
+
+  // 1. Try public.seo_rankings first (PRIMARY: Authoritative live SEO-11 source)
+  const { data: seoData } = await supabase
+    .from("seo_rankings")
+    .select(
+      "id, client_id, keyword_id, keyword, location_code, language_code, current_position, ranking_url, ranking_title, ranking_status, checked_at, created_at, source"
+    )
+    .eq("client_id", clientId)
+    .eq("keyword_id", keywordId)
+    .order("checked_at", { ascending: true });
+
+  if (seoData && seoData.length > 0) {
+    const validPositions = seoData
+      .map((d) => (d.current_position !== null && d.ranking_status !== "not_ranking" ? Number(d.current_position) : null))
+      .filter((p): p is number => p !== null && !isNaN(p) && p > 0);
+
+    const bestPosition = validPositions.length > 0 ? Math.min(...validPositions) : null;
+    const latest = seoData[seoData.length - 1];
+    const previous = seoData.length > 1 ? seoData[seoData.length - 2] : null;
+
+    const currPos =
+      latest && latest.current_position !== null && latest.ranking_status !== "not_ranking"
+        ? Number(latest.current_position)
+        : null;
+    const prevPos =
+      previous && previous.current_position !== null && previous.ranking_status !== "not_ranking"
+        ? Number(previous.current_position)
+        : null;
+    const change = prevPos !== null && currPos !== null ? prevPos - currPos : null;
+
+    return {
+      source: "seo11_live" as const,
+      data: seoData.map((d) => ({
+        id: d.id,
+        date: formatShortDate(d.checked_at),
+        checkedAt: d.checked_at,
+        position: d.current_position !== null && d.ranking_status !== "not_ranking" ? Number(d.current_position) : null,
+        rankingUrl: d.ranking_status === "not_ranking" ? null : (d.ranking_url || null),
+        device: "desktop",
+        status: d.ranking_status,
+      })),
+      bestPosition,
+      currentPosition: currPos,
+      previousPosition: prevPos,
+      change,
+    };
+  }
+
+  // 2. Fall back to public.rankings (FALLBACK: GSC historical source)
+  const { data, error } = await supabase
+    .from("rankings")
+    .select(
+      "id, client_id, keyword_id, position, previous_position, ranking_url, checked_at, device, search_engine, source"
+    )
+    .eq("client_id", clientId)
+    .eq("keyword_id", keywordId)
+    .order("checked_at", { ascending: true });
+
+  if (error || !data) {
+    return {
+      source: "gsc_fallback" as const,
+      data: [],
+      bestPosition: null,
+      currentPosition: null,
+      previousPosition: null,
+      change: null,
+    };
+  }
+
+  const validPositions = data
+    .map((d) => (d.position !== null ? Number(d.position) : null))
+    .filter((p): p is number => p !== null && !isNaN(p) && p > 0);
+
+  const bestPosition = validPositions.length > 0 ? Math.min(...validPositions) : null;
+  const latest = data[data.length - 1];
+  const previous = data.length > 1 ? data[data.length - 2] : null;
+  const currPos = latest && latest.position !== null ? Number(latest.position) : null;
+  const prevPos = previous && previous.position !== null ? Number(previous.position) : null;
+  const change = prevPos !== null && currPos !== null ? prevPos - currPos : null;
+
+  return {
+    source: "gsc_fallback" as const,
+    data: data.map((d) => ({
+      id: d.id,
+      date: formatShortDate(d.checked_at),
+      checkedAt: d.checked_at,
+      position: d.position !== null ? Number(d.position) : null,
+      rankingUrl: d.ranking_url,
+      device: d.device,
+      status: d.position !== null ? "ranking" : "not_ranking",
+    })),
+    bestPosition,
+    currentPosition: currPos,
+    previousPosition: prevPos,
+    change,
   };
 }

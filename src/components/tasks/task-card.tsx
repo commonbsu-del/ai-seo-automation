@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
-  ExternalLink,
 } from 'lucide-react';
 import { TaskItem, TaskStatus } from '@/data/mock-tasks';
 import { TaskPriorityBadge } from './task-priority-badge';

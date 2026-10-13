@@ -913,7 +913,7 @@ export default function UiPreviewPage() {
                 name: "Google Search Console",
                 description: "Monitor search performance and indexed queries.",
                 status: "Connected",
-                property: "sc-domain:wexley.in",
+                property: "https://wexley.in/",
                 account: "marketing@wexley.example",
                 lastSync: "20m ago",
               }}

@@ -9,6 +9,7 @@ export interface RankingsHeaderProps {
   clientName?: string;
   lastChecked?: string;
   onOpenRefresh: () => void;
+  isRefreshing?: boolean;
   simulationState?: "normal" | "loading" | "empty" | "error";
   onSimulationStateChange?: (state: "normal" | "loading" | "empty" | "error") => void;
 }
@@ -17,6 +18,7 @@ export function RankingsHeader({
   clientName = "Wexley",
   lastChecked = "Today, 5:30 PM",
   onOpenRefresh,
+  isRefreshing = false,
   simulationState = "normal",
   onSimulationStateChange,
 }: RankingsHeaderProps) {
@@ -91,10 +93,11 @@ export function RankingsHeader({
         <Button
           size="sm"
           onClick={onOpenRefresh}
+          disabled={isRefreshing}
           className="h-8 shadow-xs"
-          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+          leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />}
         >
-          Refresh Rankings
+          {isRefreshing ? "Refreshing…" : "Refresh Rankings"}
         </Button>
       </div>
     </div>

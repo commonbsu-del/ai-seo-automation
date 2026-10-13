@@ -13,9 +13,9 @@ import { getClientRankings } from '@/lib/data/rankings';
 
 export default async function RankingsPage() {
   const activeClient = await getCurrentClient();
-  const { data: initialRankings } = activeClient
+  const { data: initialRankings, distribution } = activeClient
     ? await getClientRankings(activeClient.id, { pageSize: 100 })
-    : { data: [] };
+    : { data: [], distribution: undefined };
 
   return (
     <React.Suspense
@@ -33,7 +33,10 @@ export default async function RankingsPage() {
         </div>
       }
     >
-      <RankingsPageContent initialRankings={initialRankings} />
+      <RankingsPageContent
+        initialRankings={initialRankings}
+        initialDistribution={distribution?.distribution}
+      />
     </React.Suspense>
   );
 }
